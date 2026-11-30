@@ -28,7 +28,6 @@ CREATE TABLE IF NOT EXISTS formation (
     cod_aff_form TEXT NOT NULL,
     session INTEGER NOT NULL,
     lib_for_voe_ins TEXT NOT NULL,
-    selectivite TEXT NOT NULL,
     capa_fin INTEGER NOT NULL,
     PRIMARY KEY (cod_aff_form, session)
 );
