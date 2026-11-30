@@ -7,6 +7,7 @@ repérez les anomalies et corrigez-les dans un script. Chaque choix est document
 
 ### Colonnes non retenues
 
+- Sélectivité : n'est pas pertinent à notre problématique
 - Filière de formation détaillée : valeurs de colonnes doublon
 - Filière de formation : valeurs de colonnes doublon
 - Filière de formation détaillée bis : valeurs de colonnes doublon
@@ -52,7 +53,10 @@ repérez les anomalies et corrigez-les dans un script. Chaque choix est document
 - % d’admis néo bacheliers avec mention Bien au bac : n'est pas pertinent à notre problématique
 - % d’admis néo bacheliers avec mention Très Bien au bac : n'est pas pertinent à notre problématique
 - % d’admis néo bacheliers avec mention Très Bien avec félicitations au bac : n'est pas pertinent à notre problématique
+- taux_acces_ens : n'est pas pertinent à notre problématique
+
 - dep : correction des codes départementaux de la Corse-du-Sud (2A) et de la Haute-Corse (2B). Remplissage des 72 valeurs vides à partir des informations de la colonne dep_lib.
 - dep_lib (2024) : remplissage des 2 valeurs vides et uniformisation des noms de départements. Remplacement de « Corse » par « Haute-Corse » ou « Corse-du-Sud » en fonction du nom de la commune renseigné dans la colonne ville_etab.
 - region_etab_aff : remplacement des 91 valeurs manquantes par « Étranger » ou « Polynésie française » en fonction du code départemental renseigné dans la colonne dep.
 - dep_lib (2025) : remplissage d'une valeur manquante par « Haute-Corse » à partir des informations de la colonne dep.
+  
