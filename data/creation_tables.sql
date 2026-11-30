@@ -112,7 +112,6 @@ CREATE TABLE IF NOT EXISTS proposition (
 CREATE TABLE IF NOT EXISTS acces (
     cod_aff_form TEXT NOT NULL,
     session INTEGER NOT NULL,
-    taux_acces_ens NUMERIC NOT NULL,
     part_acces_gen NUMERIC NOT NULL,
     part_acces_tec NUMERIC NOT NULL,
     part_acces_pro NUMERIC NOT NULL,
