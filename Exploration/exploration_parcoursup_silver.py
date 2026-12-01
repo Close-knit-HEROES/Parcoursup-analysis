@@ -83,10 +83,10 @@ st.divider()
 
 # --- ONGLETS D'ANALYSE MÉTIER ---
 tab1, tab2, tab3, tab4 = st.tabs([
-    "📈 Attractivité & Tension",
-    "⚖️ Ouverture Sociale & Parité",
-    "⏱️ Efficacité & Mobilité",
-    "📋 Données Détaillées"
+    "Attractivité & Tension",
+    "Ouverture Sociale & Parité",
+    "Efficacité & Mobilité",
+    "Données Détaillées"
 ])
 
 # ONGLET 1 : ATTRACTIVITÉ & TENSION
