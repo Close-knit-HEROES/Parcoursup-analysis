@@ -60,7 +60,7 @@ Dans quelle mesure les résultats du baccalauréat varient-ils selon les caract�
 
   Les candidats admis permis les inscrits ?
 
-1.  Évolution (2024-2025)
+2.  Évolution (2024-2025)
 
 - Le nombre d’incréés à augmenter ou diminuer ?
 
@@ -110,7 +110,7 @@ Dans quelle mesure les résultats du baccalauréat varient-ils selon les caract�
 
   Est ce qui y a des différences selon l’académie
 
-5.Analyse selon la voie du baccalauréat (pro, général , technologique)
+  5.Analyse selon la voie du baccalauréat (pro, général , technologique)
 
 - Quel voie accueille le plus de candidats ?
 
