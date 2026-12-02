@@ -50,6 +50,7 @@ try:
 
 finally:
     cur.close()
+    conn.close()
 
 print(df_2025.head())
 print(df_2024.head())
