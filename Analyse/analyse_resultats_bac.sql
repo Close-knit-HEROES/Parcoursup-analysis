@@ -257,3 +257,178 @@ ORDER BY difference_points DESC NULLS LAST;
 -- a été nécessaire pour comparer les deux années.
 -- Les séries professionnelles ne sont pas encore
 -- comparables en raison des différences de libellés.
+
+--02/12/2026 
+-- ============================================================
+-- ANALYSE DES RESULTATS DU BACCALAUREAT 2024-2025
+-- Analyse selon le statut des candidats
+-- Académies de Lille et d'Amiens
+-- ============================================================
+
+
+-- ============================================================
+-- 1. Quels sont les statuts de candidats les plus représentés ?
+-- ============================================================
+
+SELECT rb.statut_candidat , SUM(nb_inscrits) AS total_inscrits
+FROM resultats_bac rb 
+GROUP BY rb.statut_candidat 
+ORDER BY total_inscrits DESC;
+
+-- Conclusion :
+-- Le statut scolaire est le plus représenté avec
+-- 127 496 inscrits, suivi de l'apprentissage avec
+-- 5 688 inscrits.
+-- La formation continue est le statut le moins
+-- représenté avec seulement 187 inscrits.
+-- Les candidats préparant leur baccalauréat dans
+-- le cadre d'une scolarité classique sont donc
+-- largement majoritaires sur les deux années étudiées.
+
+-- ============================================================
+-- 2. Quel statut présente le meilleur taux de réussite ?
+-- ============================================================
+
+SELECT statut_candidat,
+       ROUND(SUM(nb_admis_totaux) * 100.0 / NULLIF(SUM(nb_presents), 0), 2) AS taux_reussite
+FROM resultats_bac rb
+GROUP BY rb.statut_candidat 
+ORDER BY taux_reussite DESC ;
+
+-- Conclusion :
+-- Le statut scolaire présente le meilleur taux de
+-- réussite avec 90,91 %, suivi de la formation
+-- continue avec 86,63 % et de l'apprentissage
+-- avec 84,28 %.
+-- Les candidats individuels présentent le taux
+-- de réussite le plus faible avec 52,10 %.
+-- L'écart entre ces deux statuts est de 38,81
+-- points de pourcentage.
+-- Ces résultats doivent être nuancés en raison
+-- des différences d'effectifs entre les statuts.
+
+-- ============================================================
+-- 3. Quel statut présente le plus fort taux d'échec ?
+-- ============================================================
+
+SELECT rb.statut_candidat ,
+ ROUND(SUM(rb.nb_refuses_totaux ) * 100.0 / NULLIF(SUM(nb_presents), 0), 2) AS taux_echec
+FROM resultats_bac rb 
+GROUP BY rb.statut_candidat 
+ORDER BY taux_echec DESC;
+
+-- Les candidats individuels présentent le taux
+-- d'échec le plus élevé avec 47,90 %, suivis des
+-- candidats en enseignement à distance avec 29,90 %.
+-- À l'inverse, les candidats scolaires présentent
+-- le taux d'échec le plus faible avec 9,09 %.
+-- L'écart entre ces deux statuts est de 38,81
+-- points de pourcentage.
+
+
+-- ============================================================
+-- 4. Quel statut présente le plus fort taux d'absentéisme ?
+-- ============================================================
+
+SELECT rb.statut_candidat ,
+ROUND((SUM(nb_inscrits) - SUM(nb_presents)) * 100.0 / NULLIF(SUM(nb_inscrits), 0), 2) AS taux_absent
+FROM resultats_bac rb 
+GROUP BY rb.statut_candidat 
+ORDER BY taux_absent  DESC;
+
+-- Les candidats individuels présentent le taux
+-- d'absentéisme le plus élevé avec 36,99 %.
+-- Ils sont suivis par les candidats en formation
+-- continue avec 8,02 %.
+-- Les candidats scolaires présentent le taux
+-- d'absentéisme le plus faible avec 0,07 %.
+-- Ces résultats montrent des écarts importants
+-- entre les différents statuts de candidats.
+
+
+-- ============================================================
+-- 5. Les écarts de réussite entre les statuts
+--    varient-ils selon la voie ?
+-- ============================================================
+
+SELECT statut_candidat,voie,
+ROUND(SUM(rb.nb_admis_totaux) * 100.0 / NULLIF(SUM(nb_presents), 0), 2) AS taux_reussite
+FROM resultats_bac rb 
+GROUP BY rb.statut_candidat ,rb.voie 
+ORDER BY rb.voie ,taux_reussite DESC;
+
+-- Conclusion :
+-- Les écarts de réussite entre les statuts varient
+-- selon la voie du baccalauréat.
+-- Les candidats scolaires obtiennent les meilleurs
+-- résultats dans les voies générale (96,60 %)
+-- et technologique (90,20 %).
+-- Dans la voie professionnelle, la formation continue
+-- présente le meilleur taux de réussite (86,63 %).
+-- Les candidats individuels présentent les taux
+-- de réussite les plus faibles dans les trois voies.
+-- L'écart entre les candidats scolaires et individuels
+-- est moins important dans la voie professionnelle
+-- (29,36 points) que dans la voie générale (42,30 points)
+-- et technologique (42,83 points).
+-- Ces résultats restent à nuancer selon les effectifs.
+
+-- ============================================================
+-- 6. Les résultats selon le statut évoluent-ils
+--    entre 2024 et 2025 ?
+-- ============================================================
+
+-- 6.1 Comparaison des taux de réussite par statut
+--     et par année
+
+SELECT statut_candidat,session,
+ROUND(SUM(rb.nb_admis_totaux) * 100.0 / NULLIF(SUM(nb_presents), 0), 2) AS taux_reussite
+FROM resultats_bac rb 
+GROUP BY rb.statut_candidat ,rb.session
+ORDER BY rb.statut_candidat, rb.session ASC;
+
+
+
+
+-- 6.2 Evolution des taux de réussite entre
+--     2024 et 2025 en points de pourcentage
+
+WITH taux_de_reussite_par_annee AS (
+SELECT statut_candidat,session,
+ROUND(SUM(rb.nb_admis_totaux) * 100.0 / NULLIF(SUM(nb_presents), 0), 2) AS taux_reussite
+FROM resultats_bac rb 
+GROUP  BY rb.statut_candidat ,rb.session 
+)
+SELECT statut_candidat,
+max(CASE WHEN session = 2024 THEN taux_reussite END) AS taux_2024,
+MAX(CASE WHEN session = 2025 THEN taux_reussite END) AS taux_2025,
+
+MAX(CASE WHEN SESSION =2025 THEN taux_reussite END)
+-
+MAX(CASE WHEN SESSION =2024 THEN taux_reussite END) AS evolution
+FROM taux_de_reussite_par_annee
+GROUP BY statut_candidat
+ORDER BY evolution DESC ;
+
+-- Conclusion :
+-- Entre 2024 et 2025, quatre statuts sur cinq
+-- connaissent une progression du taux de réussite.
+--
+-- La formation continue présente la plus forte
+-- progression avec +8,95 points de pourcentage,
+-- suivie des candidats individuels (+5,25 points)
+-- et des candidats en apprentissage (+3,66 points).
+--
+-- Le statut scolaire reste relativement stable
+-- avec une progression de 0,20 point.
+--
+-- L'enseignement à distance est le seul statut
+-- enregistrant une baisse (-5,60 points).
+--
+-- Ces évolutions restent à nuancer selon les effectifs
+-- de chaque statut et de chaque année.
+
+
+
+
+
