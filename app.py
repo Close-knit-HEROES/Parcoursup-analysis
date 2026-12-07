@@ -19,23 +19,18 @@ def charger_donnees():
     df_bac["academie"] = df_bac["libelle_academie"]
     df_pcs["academie"] = df_pcs["acad_mies"]
 
-    # Fusion des deux tables
-    df = pd.concat([df_bac, df_pcs], ignore_index=True)
+    return df_bac, df_pcs
 
-    # Traitement commun désactivé : colonne absente des données
-    # df["etape_rejet"] = df["etape_rejet"].fillna("TEXT")
-    return df
-
-df_total = charger_donnees()
+df_bac, df_pcs = charger_donnees()
 
 choix = st.sidebar.selectbox(
     "Jeu de données à afficher :",
-    options=["Les deux", "Bac", "Parcoursup"]
+    options=["Bac", "Parcoursup"]
 )
-if choix == "Les deux":
-    df = df_total
+if choix == "Bac":
+    df = df_bac
 else:
-    df = df_total[df_total["source"] == choix]
+    df = df_pcs
 
 annee = st.sidebar.selectbox(
     "Année à afficher :",
