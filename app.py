@@ -16,6 +16,8 @@ def charger_donnees():
 
     df_bac["source"] = "Bac"
     df_pcs["source"] = "Parcoursup"
+    df_bac["academie"] = df_bac["libelle_academie"]
+    df_pcs["academie"] = df_pcs["acad_mies"]
 
     # Fusion des deux tables
     df = pd.concat([df_bac, df_pcs], ignore_index=True)
@@ -35,6 +37,19 @@ if choix == "Les deux":
 else:
     df = df_total[df_total["source"] == choix]
 
+annee = st.sidebar.selectbox(
+    "Année à afficher :",
+    options=["Toutes les années", 2024, 2025]
+)
+if annee != "Toutes les années":
+    df = df[df["session"] == annee]
+academie = st.sidebar.selectbox(
+    "Académie à afficher :",
+    options=["Toutes les académies","Amiens","Lille"]
+
+)
+if academie != "Toutes les académies":
+    df = df[df["academie"] == academie]
 df = df.dropna(axis=1, how="all")
 
 csv = df.to_csv(index=False).encode("utf-8")
@@ -46,5 +61,5 @@ telecharger = st.sidebar.download_button(
 )
 
 
-
+st.metric("Nombre de lignes sélectionnées", len(df))
 st.dataframe(df)
