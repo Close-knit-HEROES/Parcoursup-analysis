@@ -14,7 +14,7 @@ conn = snowflake.connector.connect(
     token=os.environ["SNOWFLAKE_TOKEN"], #variable lié à mon token
     warehouse="PARCOURSUP", #nom du warehouse
     database="PCS_DATA", #nom de la base de donnée
-    schema="STAGING"
+    schema="STAGING",
     enable_server_session_keep_alive_auto_detection=False, #Fermeture automatique de la bdd sans utilisation 
 )
 
