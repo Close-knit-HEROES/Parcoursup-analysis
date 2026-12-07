@@ -14,6 +14,7 @@ conn = snowflake.connector.connect(
     token=os.environ["SNOWFLAKE_TOKEN"], #variable lié à mon token
     warehouse="PARCOURSUP", #nom du warehouse
     database="PCS_DATA", #nom de la base de donnée
+    schema="STAGING"
     enable_server_session_keep_alive_auto_detection=False, #Fermeture automatique de la bdd sans utilisation 
 )
 
@@ -39,7 +40,7 @@ total_2024 = """
     GROUP BY COD_AFF_FORM
     ORDER BY nb DESC
 """
-#Execution des requêtes
+# Execution des requêtes
 cur = conn.cursor()
 try:
     cur.execute(total_2025) # première requête
