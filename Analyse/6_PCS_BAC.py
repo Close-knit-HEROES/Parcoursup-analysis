@@ -1,22 +1,18 @@
 # import des packages
-import os
+import sys
+from pathlib import Path
+
+# Permet de trouver affichage.py et snowflake_client.py même s'ils sont à la racine du projet
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from dotenv import load_dotenv
-import snowflake.connector
-import pandas as pd
+load_dotenv(override=True)
 
-# chargement des paramètres snowflake
-load_dotenv()
+from affichage import afficher_resultats
+from snowflake_client import SnowflakeClient
 
-conn = snowflake.connector.connect(
-    account="CQUEADP-IF55848",  # nom du compte snowflake
-    user="4C6FEF63@GMAIL.COM",  # email lié au compte
-    authenticator="PROGRAMMATIC_ACCESS_TOKEN",  # type d'authentification
-    token=os.environ["SNOWFLAKE_TOKEN"],  # variable liée au token
-    warehouse="PARCOURSUP",  # nom du warehouse
-    database="PCS_DATA",  # nom de la base de données
-    schema="STAGING",
-    enable_server_session_keep_alive_auto_detection=False,
-)
+# connexion centralisée
+client = SnowflakeClient()
 
 # ==============================================================================
 # Axe 6 : Croisement Baccalauréat & Parcoursup (2024 - 2025)
@@ -27,8 +23,15 @@ conn = snowflake.connector.connect(
 # session et type de bac, en intégrant les indicateurs de mobilité géographique.
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
 # Question 1 : L'évolution du nombre de bacheliers entre 2024 et 2025
 # s'accompagne-t-elle d'une évolution des capacités d'accueil sur Parcoursup ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Compare, par académie, l'évolution 2024 → 2025 du nombre de bacheliers admis
+# (resultats_bac) à celle des capacités d'accueil, des vœux et de la part de
+# néo-bacheliers de la même académie dans Parcoursup (CTE bac_acad, pcs_acad
+# et combine, puis auto-jointure 2024 / 2025).
 req_q1 = """
 WITH bac_acad AS (
     SELECT
@@ -102,10 +105,23 @@ JOIN combine c25
    AND c25.session = 2025
 ORDER BY c24.academie;
 """
+# RÉSULTAT ET EXPLICATION :
+# - Amiens : bacheliers +0,39 % (18 819 -> 18 892) vs capacités -1,34 %
+#   (16 566 -> 16 344) ; ratio 0,88 -> 0,87 place/bachelier.
+# - Lille  : bacheliers -0,39 % (41 957 -> 41 794) vs capacités -0,30 %
+#   (58 650 -> 58 473) ; ratio stable à 1,40 place/bachelier malgré +7,81 % de vœux.
+# -> L'offre locale est rigide et ne suit pas la dynamique de la demande.
 
+# ------------------------------------------------------------------------------
 # Question 2 : La répartition des nouveaux bacheliers selon la voie (générale,
 # technologique, professionnelle) correspond-elle à celle des néobacheliers
 # admis sur Parcoursup ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Compare, par académie, session et voie, la répartition des bacheliers admis
+# à celle des néo-bacheliers admis sur Parcoursup (UNION ALL des trois types
+# de bac), avec l'écart de parts en points et le ratio admis Parcoursup /
+# bacheliers.
 req_q2 = """
 WITH bac_voie AS (
     SELECT
@@ -188,9 +204,21 @@ JOIN pcs_tot pt
     ON bv.academie = pt.academie AND bv.session = pt.session
 ORDER BY bv.academie, bv.session, bv.type_bac;
 """
+# RÉSULTAT ET EXPLICATION :
+# - Surreprésentation nette de la voie générale (+10 à +17 pts sur Parcoursup)
+#   et sous-représentation de la voie professionnelle (-12 à -16 pts).
+# - Lille affiche un ratio admis PCS / bacheliers généraux de 113,34 % en 2025
+#   (forte attractivité entrante), contre ~30 à 37 % en voie professionnelle.
 
+# ------------------------------------------------------------------------------
 # Question 3 : Les différences de réussite au bac entre les deux académies
 # s'accompagnent-elles de différences dans l'accès aux formations du supérieur ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Rapproche, par académie et session, la réussite et l'absentéisme au bac de
+# l'accès au supérieur : capacité, pression des vœux, taux de remplissage,
+# part de néo-bacheliers, mobilité (même académie), taux de proposition et
+# capacité d'absorption locale.
 req_q3 = """
 WITH bac_perf AS (
     SELECT
@@ -261,9 +289,21 @@ JOIN pcs_acces p
     ON b.academie = p.academie AND b.session = p.session
 ORDER BY b.session, b.academie;
 """
+# RÉSULTAT ET EXPLICATION :
+# - Réussite au bac supérieure à Lille (+1,37 pt en 2024 ; +1,41 pt en 2025).
+# - Capacité d'absorption locale plus forte à Lille (65,84 % vs 45,66 % à
+#   Amiens en 2025), mais pression des vœux plus élevée (13,70 vs 11,65) et
+#   taux de remplissage global plus faible (85,60 % vs 89,95 %).
 
+# ------------------------------------------------------------------------------
 # Question 4 : Les écarts observés entre les types de bac au baccalauréat
 # se retrouvent-ils dans les admissions sur Parcoursup ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Pour chaque académie, session et type de bac, compare le taux de réussite au
+# bac au parcours Parcoursup : vœux en phase principale, taux de classement,
+# taux de proposition, admis, part dans les admis néo-bacheliers et taux
+# d'acceptation des propositions.
 req_q4 = """
 WITH bac_voie AS (
     SELECT
@@ -355,76 +395,32 @@ JOIN pcs_tot pt
     ON bv.academie = pt.academie AND bv.session = pt.session
 ORDER BY bv.academie, bv.session, bv.taux_reussite_bac_pct DESC;
 """
-
-# Exécution des requêtes
-cur = conn.cursor()
-try:
-    cur.execute("USE SCHEMA PCS_DATA.STAGING")
-
-    cur.execute(req_q1)
-    df_q1 = cur.fetch_pandas_all()
-
-    cur.execute(req_q2)
-    df_q2 = cur.fetch_pandas_all()
-
-    cur.execute(req_q3)
-    df_q3 = cur.fetch_pandas_all()
-
-    cur.execute(req_q4)
-    df_q4 = cur.fetch_pandas_all()
-finally:
-    cur.close()
-    conn.close()
-
-pd.set_option("display.max_columns", None)
-pd.set_option("display.width", 1000)
-
-print("=== Question 1 : Évolution bacheliers vs capacités d'accueil ===")
-print(df_q1.to_string(index=False))
-
-print("\n=== Question 2 : Répartition par voie (Bac vs Admis Parcoursup) ===")
-print(df_q2.to_string(index=False))
-
-print("\n=== Question 3 : Réussite au bac vs accès au supérieur (Lille vs Amiens) ===")
-print(df_q3.to_string(index=False))
-
-print("\n=== Question 4 : Écarts entre types de bac (Bac vs Parcoursup) ===")
-print(df_q4.to_string(index=False))
-
-# ==============================================================================
-# RÉSULTATS ET RÉPONSES AUX QUESTIONS (PCS_DATA.STAGING - données agrégées)
-# ==============================================================================
-#
-# ------------------------------------------------------------------------------
-# Question 1 : Évolution bacheliers vs capacités d'accueil (2024 -> 2025)
-# ------------------------------------------------------------------------------
-# - Amiens : bacheliers +0,39 % (18 819 -> 18 892) vs capacités -1,34 %
-#   (16 566 -> 16 344) ; ratio 0,88 -> 0,87 place/bachelier.
-# - Lille  : bacheliers -0,39 % (41 957 -> 41 794) vs capacités -0,30 %
-#   (58 650 -> 58 473) ; ratio stable à 1,40 place/bachelier malgré +7,81 % de vœux.
-# -> L'offre locale est rigide et ne suit pas la dynamique de la demande.
-#
-# ------------------------------------------------------------------------------
-# Question 2 : Répartition par voie (Bac vs néobacheliers admis Parcoursup)
-# ------------------------------------------------------------------------------
-# - Surreprésentation nette de la voie générale (+10 à +17 pts sur Parcoursup)
-#   et sous-représentation de la voie professionnelle (-12 à -16 pts).
-# - Lille affiche un ratio admis PCS / bacheliers généraux de 113,34 % en 2025
-#   (forte attractivité entrante), contre ~30 à 37 % en voie professionnelle.
-#
-# ------------------------------------------------------------------------------
-# Question 3 : Réussite au bac vs accès au supérieur (Lille vs Amiens)
-# ------------------------------------------------------------------------------
-# - Réussite au bac supérieure à Lille (+1,37 pt en 2024 ; +1,41 pt en 2025).
-# - Capacité d'absorption locale plus forte à Lille (65,84 % vs 45,66 % à
-#   Amiens en 2025), mais pression des vœux plus élevée (13,70 vs 11,65) et
-#   taux de remplissage global plus faible (85,60 % vs 89,95 %).
-#
-# ------------------------------------------------------------------------------
-# Question 4 : Écarts entre types de bac (Bac vs Parcoursup)
-# ------------------------------------------------------------------------------
+# RÉSULTAT ET EXPLICATION :
 # - La hiérarchie Général > Technologique > Professionnel observée au bac est
 #   conservée et amplifiée dans les volumes d'admission Parcoursup.
 # - En revanche, le taux d'acceptation des propositions (`acc / prop_tot`) est
 #   plus élevé chez les bacheliers professionnels (~24-25 %) que chez les
 #   généraux (~14-16 %), ces derniers arbitrant entre plusieurs propositions.
+
+# ==============================================================================
+# EXÉCUTION DES REQUÊTES
+# ==============================================================================
+# Les résultats sont mis en cache 1 h dans .cache_snowflake/ (voir snowflake_client.py).
+# Pour forcer une lecture fraîche : client.query(sql, refresh=True).
+with client:
+    df_q1 = client.query(req_q1)
+    df_q2 = client.query(req_q2)
+    df_q3 = client.query(req_q3)
+    df_q4 = client.query(req_q4)
+
+# ==============================================================================
+# AFFICHAGE DES RÉSULTATS
+# ==============================================================================
+# resultats = [
+#     ("Question 1 : Évolution bacheliers vs capacités d'accueil", df_q1),
+#     ("Question 2 : Répartition par voie (Bac vs Admis Parcoursup)", df_q2),
+#     ("Question 3 : Réussite au bac vs accès au supérieur (Lille vs Amiens)", df_q3),
+#     ("Question 4 : Écarts entre types de bac (Bac vs Parcoursup)", df_q4),
+# ]
+
+# afficher_resultats(resultats)

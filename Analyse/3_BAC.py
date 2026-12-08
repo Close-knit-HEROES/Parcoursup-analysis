@@ -1,28 +1,18 @@
 # import des packages
-import os
+import sys
 from pathlib import Path
-from dotenv import load_dotenv, find_dotenv
-import snowflake.connector
-import pandas as pd
 
-# chargement des paramètres snowflake
-local_env = Path(__file__).resolve().parent / ".env"
-if local_env.exists():
-    load_dotenv(local_env)
-else:
-    dotenv_path = find_dotenv()
-    load_dotenv(dotenv_path if dotenv_path else None)
+# Permet de trouver affichage.py et snowflake_client.py même s'ils sont à la racine du projet
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-conn = snowflake.connector.connect(
-    account="CQUEADP-IF55848",  # nom de mon compte snowflake
-    user="4C6FEF63@GMAIL.COM",  # email lié à mon compte
-    authenticator="PROGRAMMATIC_ACCESS_TOKEN",  # type d'authentification
-    token=os.environ["SNOWFLAKE_TOKEN"],  # variable liée à mon token
-    warehouse="PARCOURSUP",  # nom du warehouse
-    database="PCS_DATA",  # nom de la base de données
-    schema="STAGING",
-    enable_server_session_keep_alive_auto_detection=False,  # fermeture automatique de la bdd sans utilisation
-)
+from dotenv import load_dotenv
+load_dotenv(override=True)
+
+from affichage import afficher_resultats
+from snowflake_client import SnowflakeClient
+
+# connexion centralisée
+client = SnowflakeClient()
 
 # ==============================================================================
 # PROJET PARCOURSUP 2024 - 2025
@@ -34,11 +24,16 @@ conn = snowflake.connector.connect(
 # identifier les éventuelles difficultés d'accès aux formations.
 # Périmètre : Académies de Lille et d'Amiens, Sessions 2024 et 2025.
 
-# ==============================================================================
+# ------------------------------------------------------------------------------
 # QUESTION 1 : Quelle proportion des candidats ayant formulé un voeu reçoit une
 # proposition d'admission ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Joint effectif_general et proposition sur la formation et la session,
+# additionne les voeux et les propositions (bac général, technologique,
+# professionnel et autres candidats), puis calcule le taux de proposition
+# global (propositions / voeux).
 # Tables utilisées : effectif_general, proposition
-# ==============================================================================
 q1_taux_proposition = """
 SELECT
     SUM(eg.voe_tot) AS total_voeux,
@@ -53,6 +48,7 @@ JOIN proposition p
     ON eg.cod_aff_form = p.cod_aff_form
     AND eg.session = p.session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Sur les académies de Lille et d'Amiens, pour les sessions 2024 et 2025 cumulées :
 # 1 925 373 voeux formulés ; 763 915 candidatures ayant reçu une proposition ;
@@ -72,11 +68,15 @@ JOIN proposition p
 # Effectifs cumulés par formation/session (pas un taux individuel) ; périmètre exact
 # des phases couvertes par les propositions et origine des 12 anomalies à confirmer.
 
-# ==============================================================================
+# ------------------------------------------------------------------------------
 # QUESTION 2 : Existe-t-il un écart important entre le nombre de candidats classés,
 # ceux ayant reçu une proposition et ceux ayant accepté une proposition ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Joint classement, phase complémentaire, propositions et admis par formation
+# et session, puis additionne les classés (PP et PC), les propositions et les
+# admis (PP, PC, total) pour comparer les étapes de l'entonnoir d'admission.
 # Tables : classement_etablissement, effectif_phase_complementaire, proposition, admis
-# ==============================================================================
 q2_classement_prop_admis = """
 SELECT
     SUM(ce.nb_cla_pp) AS total_classes_pp,
@@ -96,6 +96,7 @@ JOIN admis a
     ON ce.cod_aff_form = a.cod_aff_form
     AND ce.session = a.session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # 1 432 815 classés en PP ; 36 310 classés en PC ; 763 915 propositions ;
 # 115 591 admis en PP ; 12 096 admis en PC ; 127 687 admissions au total.
@@ -106,11 +107,15 @@ JOIN admis a
 # 2 554 lignes, aucun NULL ni négatif ; aucun admis > classés ou > propositions.
 # Les classés PP et PC ne sont pas additionnés pour éviter les doubles comptages.
 
-# ==============================================================================
+# ------------------------------------------------------------------------------
 # QUESTION 3 : Quelle est la part des admissions réalisées en phase principale
 # et en phase complémentaire ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# À partir de la table admis, calcule le total des admissions en phase
+# principale (PP) et en phase complémentaire (PC), ainsi que la part de
+# chacune.
 # Table utilisée : admis
-# ==============================================================================
 q3_part_phases_admission = """
 SELECT
     SUM(a.acc_pp) AS total_admis_pp,
@@ -120,6 +125,7 @@ SELECT
     ROUND(SUM(a.acc_pc) * 100.0 / NULLIF(SUM(a.acc_pp + a.acc_pc), 0), 2) AS pct_admis_pc
 FROM admis a;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # 127 687 admissions au total : 115 591 en phase principale (90,53 %) et 12 096 en
 # phase complémentaire (9,47 %, soit près d'une admission sur dix).
@@ -134,7 +140,14 @@ FROM admis a;
 # Tables utilisées : admis, formation, etablissement
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
 # 4A - Part des admissions en phase complémentaire par formation et par session
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Pour chaque formation et session, additionne les admis en PP et en PC et
+# calcule la part des admissions réalisées en phase complémentaire, sans seuil
+# minimum d'effectif ; les formations sont triées de la plus à la moins
+# dépendante de la PC.
 q4a_dependance_pc_toutes = """
 SELECT
     f.cod_aff_form,
@@ -156,8 +169,18 @@ JOIN etablissement e
 GROUP BY f.cod_aff_form, f.session, f.lib_for_voe_ins, e.g_ea_lib_vx, f.capa_fin
 ORDER BY pct_admis_pc DESC NULLS LAST;
 """
+# RÉSULTAT ET EXPLICATION :
+# Résultat : voir l'interprétation commune, placée après la requête 4B.
+# Explication : 4A donne la liste complète (sans seuil) ; 4B en est la version filtrée
+# sur les formations d'au moins 20 admis.
 
+# ------------------------------------------------------------------------------
 # 4B - Identification des formations les plus dépendantes de la phase complémentaire
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Même calcul que 4A, mais en ne gardant que les formations ayant au moins 20
+# admis (HAVING), pour éviter qu'un très petit effectif ne fausse les
+# pourcentages.
 q4b_dependance_pc_seuil20 = """
 SELECT
     f.cod_aff_form,
@@ -180,6 +203,7 @@ GROUP BY f.cod_aff_form, f.session, f.lib_for_voe_ins, e.g_ea_lib_vx, f.capa_fin
 HAVING SUM(a.acc_pp + a.acc_pc) >= 20
 ORDER BY pct_admis_pc DESC NULLS LAST;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Après application d'un seuil minimum de 20 admissions, 1 624 formations-sessions
 # sont retenues ; parmi elles, 53 réalisent >= 50 % de leurs admissions en PC :
@@ -200,7 +224,12 @@ ORDER BY pct_admis_pc DESC NULLS LAST;
 # QUESTION 5 : Le processus d'admission a-t-il évolué entre 2024 et 2025 ?
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
 # 5A - Évolution des taux de proposition
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule par session les voeux, les propositions et le taux de proposition,
+# pour comparer 2024 et 2025.
 q5a_evolution_taux_proposition = """
 SELECT
     eg.session,
@@ -218,13 +247,20 @@ JOIN proposition p
 GROUP BY eg.session
 ORDER BY eg.session ASC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Entre 2024 et 2025, les voeux augmentent de 58 201 (+6,23 %), tandis que les
 # propositions diminuent de 7 347 (-1,91 %). Le taux de proposition passe de 41,31 %
 # à 38,14 % (-3,17 points). Les 12 anomalies de 2024 ramèneraient 2024 à 41,29 %,
 # sans changer la tendance.
 
+# ------------------------------------------------------------------------------
 # 5B - Évolution des taux de classement et d'admission
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule par session les candidats classés (PP et PC), les propositions et
+# les admis (PP, PC, total), pour suivre l'évolution de l'entonnoir entre 2024
+# et 2025.
 q5b_evolution_classement_admission = """
 SELECT
     epc.session,
@@ -247,12 +283,18 @@ JOIN admis a
 GROUP BY epc.session
 ORDER BY epc.session ASC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Entre 2024 et 2025, les candidatures classées en PP augmentent de 42 561 (+6,12 %),
 # celles en PC restent stables (+62), les propositions baissent de 7 347 (-1,91 %),
 # mais les admissions augmentent de 1 819 (+2,89 % : +1 703 en PP et +116 en PC).
 
+# ------------------------------------------------------------------------------
 # 5C - Évolution de la répartition des admissions entre PP et PC
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule par session la part des admissions en PP et en PC, pour voir si la
+# répartition entre les deux phases évolue.
 q5c_evolution_part_phases = """
 SELECT
     a.session,
@@ -265,6 +307,7 @@ FROM admis a
 GROUP BY a.session
 ORDER BY a.session ASC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Répartition stable : PP passe de 90,48 % à 90,57 % (+0,09 pt) et PC de 9,52 %
 # à 9,43 % (-0,09 pt). La PP reste largement majoritaire.
@@ -286,59 +329,33 @@ ORDER BY a.session ASC;
 # admissions et la PC 9,47 %, mais la PC reste décisive pour certaines formations
 # (53 formations >= 50 %, notamment des licences de langues).
 
-# Exécution des requêtes
-cur = conn.cursor()
-try:
-    cur.execute("USE SCHEMA PCS_DATA.STAGING")
+# ==============================================================================
+# EXÉCUTION DES REQUÊTES
+# ==============================================================================
+# Les résultats sont mis en cache 1 h dans .cache_snowflake/ (voir snowflake_client.py).
+# Pour forcer une lecture fraîche : client.query(sql, refresh=True).
+with client:
+    df_q1 = client.query(q1_taux_proposition)
+    df_q2 = client.query(q2_classement_prop_admis)
+    df_q3 = client.query(q3_part_phases_admission)
+    df_q4a = client.query(q4a_dependance_pc_toutes)
+    df_q4b = client.query(q4b_dependance_pc_seuil20)
+    df_q5a = client.query(q5a_evolution_taux_proposition)
+    df_q5b = client.query(q5b_evolution_classement_admission)
+    df_q5c = client.query(q5c_evolution_part_phases)
 
-    cur.execute(q1_taux_proposition)
-    df_q1 = cur.fetch_pandas_all()
+# ==============================================================================
+# AFFICHAGE DES RÉSULTATS
+# ==============================================================================
+# resultats = [
+#     ("Q1. Taux global de proposition", df_q1),
+#     ("Q2. Classés vs propositions vs admis", df_q2),
+#     ("Q3. Part des admissions PP et PC", df_q3),
+#     ("Q4A. Part PC par formation", df_q4a, 20),
+#     ("Q4B. Formations dépendantes de la PC (>= 20 admis : {len(df_q4b)} lignes, top 20)", df_q4b, 20),
+#     ("Q5A. Évolution des taux de proposition (2024 vs 2025)", df_q5a),
+#     ("Q5B. Évolution classement, proposition et admission (2024 vs 2025)", df_q5b),
+#     ("Q5C. Évolution répartition PP vs PC (2024 vs 2025)", df_q5c),
+# ]
 
-    cur.execute(q2_classement_prop_admis)
-    df_q2 = cur.fetch_pandas_all()
-
-    cur.execute(q3_part_phases_admission)
-    df_q3 = cur.fetch_pandas_all()
-
-    cur.execute(q4a_dependance_pc_toutes)
-    df_q4a = cur.fetch_pandas_all()
-
-    cur.execute(q4b_dependance_pc_seuil20)
-    df_q4b = cur.fetch_pandas_all()
-
-    cur.execute(q5a_evolution_taux_proposition)
-    df_q5a = cur.fetch_pandas_all()
-
-    cur.execute(q5b_evolution_classement_admission)
-    df_q5b = cur.fetch_pandas_all()
-
-    cur.execute(q5c_evolution_part_phases)
-    df_q5c = cur.fetch_pandas_all()
-
-finally:
-    cur.close()
-    conn.close()
-
-print("\n=== Q1. Taux global de proposition ===")
-print(df_q1.to_string(index=False))
-
-print("\n=== Q2. Classés vs propositions vs admis ===")
-print(df_q2.to_string(index=False))
-
-print("\n=== Q3. Part des admissions PP et PC ===")
-print(df_q3.to_string(index=False))
-
-print(f"\n=== Q4A. Part PC par formation ({len(df_q4a)} lignes, top 20) ===")
-print(df_q4a.head(20).to_string(index=False))
-
-print(f"\n=== Q4B. Formations dépendantes de la PC (>= 20 admis : {len(df_q4b)} lignes, top 20) ===")
-print(df_q4b.head(20).to_string(index=False))
-
-print("\n=== Q5A. Évolution des taux de proposition (2024 vs 2025) ===")
-print(df_q5a.to_string(index=False))
-
-print("\n=== Q5B. Évolution classement, proposition et admission (2024 vs 2025) ===")
-print(df_q5b.to_string(index=False))
-
-print("\n=== Q5C. Évolution répartition PP vs PC (2024 vs 2025) ===")
-print(df_q5c.to_string(index=False))
+# afficher_resultats(resultats)
