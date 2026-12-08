@@ -1,28 +1,18 @@
 # import des packages
-import os
+import sys
 from pathlib import Path
-from dotenv import load_dotenv, find_dotenv
-import snowflake.connector
-import pandas as pd
 
-# chargement des paramètres snowflake
-dotenv_path = find_dotenv()
-if dotenv_path:
-    load_dotenv(dotenv_path)
-else:
-    fallback_env = Path(__file__).resolve().parent.parent / "Exploration" / ".env"
-    load_dotenv(fallback_env if fallback_env.exists() else None)
+# Permet de trouver affichage.py et snowflake_client.py même s'ils sont à la racine du projet
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-conn = snowflake.connector.connect(
-    account="CQUEADP-IF55848",  # nom de mon compte snowflake
-    user="4C6FEF63@GMAIL.COM",  # email lié à mon compte
-    authenticator="PROGRAMMATIC_ACCESS_TOKEN",  # type d'authentification
-    token=os.environ["SNOWFLAKE_TOKEN"],  # variable liée à mon token
-    warehouse="PARCOURSUP",  # nom du warehouse
-    database="PCS_DATA",  # nom de la base de données
-    schema="STAGING",
-    enable_server_session_keep_alive_auto_detection=False,  # fermeture automatique de la bdd sans utilisation
-)
+from dotenv import load_dotenv
+load_dotenv(override=True)
+
+from affichage import afficher_resultats
+from snowflake_client import SnowflakeClient
+
+# connexion centralisée
+client = SnowflakeClient()
 
 # ==============================================================================
 # AXE : Attractivité et accès aux formations à Lille et Amiens
@@ -33,7 +23,10 @@ conn = snowflake.connector.connect(
 # (source : analyse2_pcs.sql)
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
 # QUESTION 1 : Quelle académie propose le plus de formations et de places ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # acad_mies : académie de l'établissement ; capa_fin : capacité d'accueil finale.
 # COUNT(*) compte les offres par campagne ; SUM additionne les capacités.
 # GROUP BY sépare les résultats par académie.
@@ -49,6 +42,7 @@ INNER JOIN formation f
 GROUP BY l.acad_mies
 ORDER BY nb_formations DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats : Lille 1925 offres, 117123 places ; Amiens 629 offres, 32910 places.
 # Total : 2554 offres et 150033 places.
 # Lille propose 1296 offres et 84213 places supplémentaires, soit environ
@@ -56,7 +50,10 @@ ORDER BY nb_formations DESC;
 # Une offre présente les deux années est comptée deux fois.
 # Une offre plus importante ne prouve pas une attractivité supérieure.
 
+# ------------------------------------------------------------------------------
 # QUESTION 2 : Quelle académie reçoit le plus de vœux par rapport à ses capacités ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # voe_tot : nombre total de candidatures à une formation.
 # capa_fin : capacité d'accueil finale ; acad_mies : académie de la formation.
 # Le ratio des sommes mesure les candidatures par place, sans multiplier par 100.
@@ -81,12 +78,16 @@ INNER JOIN effectif_general e
 GROUP BY l.acad_mies
 ORDER BY voeux_par_place DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats : Lille 1544688 vœux, 117123 places, 13,19 vœux/place.
 # Amiens 380685 vœux, 32910 places, 11,57 vœux/place.
 # Écart : 1,62 vœu/place, soit environ 14 % de plus à Lille.
 # La pression globale est supérieure à Lille, mais dépend de l'offre proposée.
 
+# ------------------------------------------------------------------------------
 # QUESTION 3 : À formations équivalentes, la demande diffère-t-elle ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # lib_for_voe_ins : intitulé détaillé de la formation.
 # acad_mies : académie ; voe_tot : candidatures ; capa_fin : capacité.
 # La sous-requête sélectionne les intitulés présents dans les deux académies.
@@ -123,6 +124,7 @@ WHERE f.lib_for_voe_ins IN (
 GROUP BY f.lib_for_voe_ins, l.acad_mies
 ORDER BY formation, academie;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats : 238 lignes, 119 intitulés communs.
 # Sur les ratios arrondis : Lille supérieur pour 62 (52,10 %),
 # Amiens supérieur pour 56 (47,06 %), égalité pour 1 (0,84 %).
@@ -134,7 +136,10 @@ ORDER BY formation, academie;
 # L'égalité concerne FCIL classe passerelle BTS (0 vœu dans les deux académies),
 # dont les données de propositions présentent une anomalie (voir question 4).
 
+# ------------------------------------------------------------------------------
 # QUESTION 4 : À formations équivalentes, les taux de proposition diffèrent-ils ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # prop_tot_bg : candidats néo-bacheliers généraux ayant reçu une proposition.
 # prop_tot_bt : candidats néo-bacheliers technologiques ayant reçu une proposition.
 # prop_tot_bp : candidats néo-bacheliers professionnels ayant reçu une proposition.
@@ -176,6 +181,7 @@ WHERE f.lib_for_voe_ins IN (
 GROUP BY f.lib_for_voe_ins, l.acad_mies
 ORDER BY formation, academie;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats : 119 intitulés, dont 118 avec deux taux calculables.
 # Amiens supérieur pour 73 (61,86 %), Lille pour 45 (38,14 %).
 # Exemples (Amiens / Lille) : PASS 24,00 % / 19,54 % ;
@@ -188,7 +194,10 @@ ORDER BY formation, academie;
 # Vérifier les sources, le périmètre des indicateurs et le nettoyage des zéros.
 # Ne pas remplacer ces taux indéfinis par 0 %.
 
+# ------------------------------------------------------------------------------
 # QUESTION 5 : Quelle part des admis est originaire de sa propre académie ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # acc_neobac : admis ayant obtenu le bac durant l'année étudiée.
 # acc_aca_orig : néo-bacheliers admis issus de l'académie de la formation.
 # acad_mies : académie de l'établissement.
@@ -210,6 +219,7 @@ INNER JOIN admis a
 GROUP BY l.acad_mies
 ORDER BY taux_meme_academie DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats : Amiens 21547 admis néo-bacheliers, 16797 locaux, 77,96 %.
 # Lille 71598 admis néo-bacheliers, 54160 locaux, 75,64 %.
 # Écart de 2,32 points en faveur d'Amiens. Les deux académies accueillent
@@ -236,41 +246,27 @@ ORDER BY taux_meme_academie DESC;
 # Le filtre de deux académies suppose que la base est limitée à Lille et Amiens.
 # Les résultats décrivent des associations, pas des relations de causalité.
 
-# Exécution des requêtes
-cur = conn.cursor()
-try:
-    cur.execute("USE SCHEMA PCS_DATA.STAGING")
+# ==============================================================================
+# EXÉCUTION DES REQUÊTES
+# ==============================================================================
+# Les résultats sont mis en cache 1 h dans .cache_snowflake/ (voir snowflake_client.py).
+# Pour forcer une lecture fraîche : client.query(sql, refresh=True).
+with client:
+    df_q1 = client.query(q1_offre_places)
+    df_q2 = client.query(q2_pression_academie)
+    df_q3 = client.query(q3_demande_formations_communes)
+    df_q4 = client.query(q4_propositions_formations_communes)
+    df_q5 = client.query(q5_origine_admis)
 
-    cur.execute(q1_offre_places)
-    df_q1 = cur.fetch_pandas_all()
+# ==============================================================================
+# AFFICHAGE DES RÉSULTATS
+# ==============================================================================
+# resultats = [
+#     ("Q1. Offre de formations et places par académie", df_q1),
+#     ("Q2. Vœux par rapport aux capacités d'accueil", df_q2),
+#     ("Q3. Demande à formations équivalentes", df_q3, 20),
+#     ("Q4. Taux de proposition à formations équivalentes", df_q4, 20),
+#     ("Q5. Part des admis néo-bacheliers issus de la même académie", df_q5),
+# ]
 
-    cur.execute(q2_pression_academie)
-    df_q2 = cur.fetch_pandas_all()
-
-    cur.execute(q3_demande_formations_communes)
-    df_q3 = cur.fetch_pandas_all()
-
-    cur.execute(q4_propositions_formations_communes)
-    df_q4 = cur.fetch_pandas_all()
-
-    cur.execute(q5_origine_admis)
-    df_q5 = cur.fetch_pandas_all()
-
-finally:
-    cur.close()
-    conn.close()
-
-print("\n=== Q1. Offre de formations et places par académie ===")
-print(df_q1.to_string(index=False))
-
-print("\n=== Q2. Vœux par rapport aux capacités d'accueil ===")
-print(df_q2.to_string(index=False))
-
-print(f"\n=== Q3. Demande à formations équivalentes ({len(df_q3)} lignes, aperçu 20) ===")
-print(df_q3.head(20).to_string(index=False))
-
-print(f"\n=== Q4. Taux de proposition à formations équivalentes ({len(df_q4)} lignes, aperçu 20) ===")
-print(df_q4.head(20).to_string(index=False))
-
-print("\n=== Q5. Part des admis néo-bacheliers issus de la même académie ===")
-print(df_q5.to_string(index=False))
+# afficher_resultats(resultats)

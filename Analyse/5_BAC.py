@@ -1,28 +1,18 @@
 # import des packages
-import os
+import sys
 from pathlib import Path
-from dotenv import load_dotenv, find_dotenv
-import snowflake.connector
-import pandas as pd
 
-# chargement des paramètres snowflake
-local_env = Path(__file__).resolve().parent / ".env"
-if local_env.exists():
-    load_dotenv(local_env)
-else:
-    dotenv_path = find_dotenv()
-    load_dotenv(dotenv_path if dotenv_path else None)
+# Permet de trouver affichage.py et snowflake_client.py même s'ils sont à la racine du projet
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-conn = snowflake.connector.connect(
-    account="CQUEADP-IF55848",  # nom de mon compte snowflake
-    user="4C6FEF63@GMAIL.COM",  # email lié à mon compte
-    authenticator="PROGRAMMATIC_ACCESS_TOKEN",  # type d'authentification
-    token=os.environ["SNOWFLAKE_TOKEN"],  # variable liée à mon token
-    warehouse="PARCOURSUP",  # nom du warehouse
-    database="PCS_DATA",  # nom de la base de données
-    schema="STAGING",
-    enable_server_session_keep_alive_auto_detection=False,  # fermeture automatique de la bdd sans utilisation
-)
+from dotenv import load_dotenv
+load_dotenv(override=True)
+
+from affichage import afficher_resultats
+from snowflake_client import SnowflakeClient
+
+# connexion centralisée
+client = SnowflakeClient()
 
 # ==============================================================================
 # PROJET PARCOURSUP 2024 - 2025
@@ -39,7 +29,12 @@ conn = snowflake.connector.connect(
 # dirigent-ils vers les mêmes formations ?
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
 # 1A - Répartition du nombre de voeux selon le sexe
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Additionne les voeux par session et sépare ceux des filles (voe_tot_f) de
+# ceux des garçons (voe_tot − voe_tot_f), avec la part de chaque sexe.
 # Table utilisée : effectif_general
 q1a_voeux_par_sexe = """
 SELECT
@@ -53,6 +48,7 @@ FROM effectif_general eg
 GROUP BY eg.session
 ORDER BY eg.session ASC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Les filles représentent la majorité des voeux sur les deux années : leur part
 # passe de 56,55 % en 2024 à 57,04 % en 2025 (+0,49 point). Le nombre de voeux
@@ -60,8 +56,14 @@ ORDER BY eg.session ASC;
 # Limite : un candidat pouvant formuler plusieurs voeux, on ne peut pas comparer
 # le nombre de voeux par candidat selon le sexe.
 
+# ------------------------------------------------------------------------------
 # 1B - Répartition des voeux selon le sexe et la formation
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Même calcul que 1A, détaillé par formation (lib_for_voe_ins), pour voir vers
+# quelles formations se dirigent les filles et les garçons.
 # Tables utilisées : effectif_general, formation
+# Tris complémentaires possibles : voeux_filles DESC / voeux_garcons DESC.
 q1b_voeux_sexe_formation = """
 SELECT
     eg.session,
@@ -78,7 +80,7 @@ JOIN formation f
 GROUP BY eg.session, f.lib_for_voe_ins
 ORDER BY eg.session ASC, total_des_voeux DESC;
 """
-# Tris complémentaires possibles : voeux_filles DESC / voeux_garcons DESC.
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Les formations de santé occupent les deux premières places chez les filles comme
 # chez les garçons en 2024 et 2025. Des écarts nets apparaissent sur les autres choix :
@@ -88,11 +90,15 @@ ORDER BY eg.session ASC, total_des_voeux DESC;
 #   sportives (STAPS portail : 67,37 % -> 69,79 % de voeux masculins).
 # Limite : dépend de l'offre de formation et n'explique pas les motivations.
 
-# ==============================================================================
+# ------------------------------------------------------------------------------
 # QUESTION 2 : La proportion de filles parmi les admis correspond-elle à leur
 # proportion parmi les candidats ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Compare la part des filles parmi les voeux (effectif_general) à leur part
+# parmi les admis, estimée par une moyenne de pct_f pondérée par le nombre
+# d'admis (acc_pp + acc_pc).
 # Tables utilisées : effectif_general, admis
-# ==============================================================================
 q2_proportion_filles_admis = """
 SELECT
     eg.session,
@@ -110,6 +116,7 @@ JOIN admis a
 GROUP BY eg.session
 ORDER BY eg.session ASC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Les filles sont majoritaires parmi les admis en 2024 (54,94 %) et en 2025 (55,13 %).
 # Toutefois, leur part parmi les admis est inférieure à leur part parmi les voeux :
@@ -117,11 +124,15 @@ ORDER BY eg.session ASC;
 # Limites : ne permet pas de conclure à une discrimination ; pct_filles_admises est
 # une estimation obtenue par moyenne pondérée. Contrôle des valeurs NULL à effectuer.
 
-# ==============================================================================
+# ------------------------------------------------------------------------------
 # QUESTION 3 : Observe-t-on des différences dans les taux de classement en phase
 # principale entre boursiers et non-boursiers, à type de bac équivalent ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux de classement en phase principale (classés / voeux) des
+# boursiers et des non-boursiers, séparément pour chaque type de bac (général,
+# technologique, professionnel).
 # Tables utilisées : effectif_phase_principale, classement_etablissement
-# ==============================================================================
 q3_classement_boursiers_bac = """
 SELECT
     ROUND(SUM(ce.nb_cla_pp_bg_brs) * 100.0 / NULLIF(SUM(epp.nb_voe_pp_bg_brs), 0), 2) AS boursiers_bac_general,
@@ -135,6 +146,7 @@ JOIN classement_etablissement ce
     ON epp.cod_aff_form = ce.cod_aff_form
     AND epp.session = ce.session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Sur 2024 et 2025 cumulées :
 # - Bac général : taux quasi identiques (84,59 % boursiers vs 84,58 % non-boursiers).
@@ -149,11 +161,16 @@ JOIN classement_etablissement ce
 # Son exclusion temporaire modifie au maximum les taux arrondis de 0,01 pt
 # (84,58 / 84,57 ; 73,42 / 79,93 ; 75,97 / 79,57), sans impact sur les conclusions.
 
-# ==============================================================================
+# ------------------------------------------------------------------------------
 # QUESTION 4 : À formations comparables, les candidats boursiers et non-boursiers
 # présentent-ils les mêmes taux de classement en phase principale ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule les mêmes taux par formation et par session, avec le nombre de
+# boursiers et de non-boursiers, puis l'écart (boursiers − non-boursiers)
+# uniquement lorsque chaque groupe compte au moins 10 candidats. La formation
+# 25331 (2024), anomalie de données, est exclue.
 # Tables utilisées : effectif_phase_principale, classement_etablissement, formation
-# ==============================================================================
 q4_classement_formations_comparables = """
 WITH taux_classement AS (
     SELECT
@@ -198,6 +215,7 @@ SELECT
 FROM taux_classement
 WHERE NOT (cod_aff_form = '25331' AND session = 2024);
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Comparaison intra-formation (seuil >= 10 boursiers et >= 10 non-boursiers,
 # formation 25331 en 2024 exclue temporairement) :
@@ -210,7 +228,12 @@ WHERE NOT (cod_aff_form = '25331' AND session = 2024);
 # QUESTION 5 : Ces écarts varient-ils selon l'académie et entre 2024 et 2025 ?
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
 # 5A - Comparaison des écarts selon le statut de boursier
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule les taux de classement boursiers / non-boursiers et leurs écarts par
+# académie et par session (formation 25331 en 2024 exclue).
 # Tables utilisées : effectif_phase_principale, classement_etablissement, localisation
 q5a_ecarts_boursiers_acad_annee = """
 WITH taux_classement AS (
@@ -241,6 +264,7 @@ SELECT
 FROM taux_classement
 ORDER BY acad_mies, session ASC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # - Bac général : écarts faibles, favorables aux boursiers à Amiens et légèrement
 #   défavorables à Lille.
@@ -251,7 +275,13 @@ ORDER BY acad_mies, session ASC;
 # Sensibilité (25331 exclue à Amiens 2024) : variation <= 0,07 pt sur taux et 0,03 pt
 # sur écarts. Agrégats par académie/année (pas à formations équivalentes).
 
+# ------------------------------------------------------------------------------
 # 5B - Comparaison des écarts selon le sexe
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule, par académie et par session, la part de filles parmi les voeux et
+# parmi les admis (estimée par moyenne pondérée), puis l'écart (admises −
+# voeux).
 # Tables utilisées : effectif_general, admis, localisation
 q5b_ecarts_sexe_acad_annee = """
 WITH taux_filles AS (
@@ -280,6 +310,7 @@ SELECT
 FROM taux_filles
 ORDER BY acad_mies, session ASC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Interprétation des résultats :
 # Dans les deux académies et sur les deux années, la part de filles parmi les admis
 # est inférieure à leur part parmi les voeux :
@@ -290,55 +321,31 @@ ORDER BY acad_mies, session ASC;
 # Contrôles restant à effectuer : valeurs NULL (Q2, Q5B), confirmation de 25331 (Q3/Q5A),
 # calcul SQL des écarts moyens (Q4).
 
-# Exécution des requêtes
-cur = conn.cursor()
-try:
-    cur.execute("USE SCHEMA PCS_DATA.STAGING")
+# ==============================================================================
+# EXÉCUTION DES REQUÊTES
+# ==============================================================================
+# Les résultats sont mis en cache 1 h dans .cache_snowflake/ (voir snowflake_client.py).
+# Pour forcer une lecture fraîche : client.query(sql, refresh=True).
+with client:
+    df_q1a = client.query(q1a_voeux_par_sexe)
+    df_q1b = client.query(q1b_voeux_sexe_formation)
+    df_q2 = client.query(q2_proportion_filles_admis)
+    df_q3 = client.query(q3_classement_boursiers_bac)
+    df_q4 = client.query(q4_classement_formations_comparables)
+    df_q5a = client.query(q5a_ecarts_boursiers_acad_annee)
+    df_q5b = client.query(q5b_ecarts_sexe_acad_annee)
 
-    cur.execute(q1a_voeux_par_sexe)
-    df_q1a = cur.fetch_pandas_all()
+# ==============================================================================
+# AFFICHAGE DES RÉSULTATS
+# ==============================================================================
+# resultats = [
+#     ("Q1A. Répartition des voeux par sexe", df_q1a),
+#     ("Q1B. Voeux par sexe et formation", df_q1b, 20),
+#     ("Q2. Proportion de filles parmi les voeux vs les admis", df_q2),
+#     ("Q3. Taux de classement boursiers vs non-boursiers par bac", df_q3),
+#     ("Q4. Écarts intra-formation boursiers vs non-boursiers", df_q4, 15),
+#     ("Q5A. Écarts boursiers vs non-boursiers par académie et session", df_q5a),
+#     ("Q5B. Écarts filles (admis vs voeux) par académie et session", df_q5b),
+# ]
 
-    cur.execute(q1b_voeux_sexe_formation)
-    df_q1b = cur.fetch_pandas_all()
-
-    cur.execute(q2_proportion_filles_admis)
-    df_q2 = cur.fetch_pandas_all()
-
-    cur.execute(q3_classement_boursiers_bac)
-    df_q3 = cur.fetch_pandas_all()
-
-    cur.execute(q4_classement_formations_comparables)
-    df_q4 = cur.fetch_pandas_all()
-
-    cur.execute(q5a_ecarts_boursiers_acad_annee)
-    df_q5a = cur.fetch_pandas_all()
-
-    cur.execute(q5b_ecarts_sexe_acad_annee)
-    df_q5b = cur.fetch_pandas_all()
-
-finally:
-    cur.close()
-    conn.close()
-
-print("\n=== Q1A. Répartition des voeux par sexe ===")
-print(df_q1a.to_string(index=False))
-
-print(f"\n=== Q1B. Voeux par sexe et formation ({len(df_q1b)} lignes, top 20) ===")
-print(df_q1b.head(20).to_string(index=False))
-
-print("\n=== Q2. Proportion de filles parmi les voeux vs les admis ===")
-print(df_q2.to_string(index=False))
-
-print("\n=== Q3. Taux de classement boursiers vs non-boursiers par bac ===")
-print(df_q3.to_string(index=False))
-
-print(f"\n=== Q4. Écarts intra-formation boursiers vs non-boursiers ({len(df_q4)} lignes, aperçu 15) ===")
-print(df_q4.head(15).to_string(index=False))
-print("Écarts moyens Q4 (colonnes ecart_bg, ecart_bt, ecart_bp) :")
-print(df_q4[["ECART_BG", "ECART_BT", "ECART_BP"]].mean().round(2))
-
-print("\n=== Q5A. Écarts boursiers vs non-boursiers par académie et session ===")
-print(df_q5a.to_string(index=False))
-
-print("\n=== Q5B. Écarts filles (admis vs voeux) par académie et session ===")
-print(df_q5b.to_string(index=False))
+# afficher_resultats(resultats)

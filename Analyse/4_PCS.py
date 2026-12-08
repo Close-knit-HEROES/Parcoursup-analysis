@@ -1,28 +1,18 @@
 # import des packages
-import os
+import sys
 from pathlib import Path
-from dotenv import load_dotenv, find_dotenv
-import snowflake.connector
-import pandas as pd
 
-# chargement des paramètres snowflake
-dotenv_path = find_dotenv()
-if dotenv_path:
-    load_dotenv(dotenv_path)
-else:
-    fallback_env = Path(__file__).resolve().parent.parent / "Exploration" / ".env"
-    load_dotenv(fallback_env if fallback_env.exists() else None)
+# Permet de trouver affichage.py et snowflake_client.py même s'ils sont à la racine du projet
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-conn = snowflake.connector.connect(
-    account="CQUEADP-IF55848",  # nom de mon compte snowflake
-    user="4C6FEF63@GMAIL.COM",  # email lié à mon compte
-    authenticator="PROGRAMMATIC_ACCESS_TOKEN",  # type d'authentification
-    token=os.environ["SNOWFLAKE_TOKEN"],  # variable liée à mon token
-    warehouse="PARCOURSUP",  # nom du warehouse
-    database="PCS_DATA",  # nom de la base de données
-    schema="STAGING",
-    enable_server_session_keep_alive_auto_detection=False,  # fermeture automatique de la bdd sans utilisation
-)
+from dotenv import load_dotenv
+load_dotenv(override=True)
+
+from affichage import afficher_resultats
+from snowflake_client import SnowflakeClient
+
+# connexion centralisée
+client = SnowflakeClient()
 
 # ==============================================================================
 # AXE : Type de baccalauréat et accès aux formations du supérieur
@@ -42,7 +32,13 @@ conn = snowflake.connector.connect(
 # de mélanger les années. Les taux portent sur les candidatures cumulées,
 # non sur des personnes distinctes. NULLIF évite la division par zéro.
 
+# ------------------------------------------------------------------------------
 # QUESTION 1 : Quelles formations sont les plus demandées selon le bac ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Compte, pour chaque intitulé de formation, les vœux de phase principale des
+# bacheliers généraux, technologiques et professionnels, triés par vœux
+# généraux décroissants.
 # lib_for_voe_ins : intitulé détaillé de la formation.
 q1_formations_demandees_bac = """
 SELECT
@@ -57,6 +53,7 @@ INNER JOIN effectif_phase_principale e
 GROUP BY f.lib_for_voe_ins
 ORDER BY voeux_generaux DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats : 516 intitulés.
 # Général : PASS 151611 ; infirmier 54570 ; ingénieur bac général 47172.
 # Technologique : infirmier 49141 ; BUT techniques de commercialisation 11702 ; BTS MCO 10313.
@@ -66,7 +63,10 @@ ORDER BY voeux_generaux DESC;
 # Limites : phase principale uniquement, effectifs différents selon le bac,
 # variantes d'intitulés non regroupées ; les volumes ne mesurent pas seuls les préférences.
 
+# ------------------------------------------------------------------------------
 # QUESTION 2 : Observe-t-on des différences dans les taux de proposition ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # e : effectifs phase principale
 # c : effectifs phase complémentaire
 # p : propositions
@@ -90,6 +90,7 @@ INNER JOIN proposition p
     ON e.cod_aff_form = p.cod_aff_form
     AND e.session = p.session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats (candidatures ; propositions ; taux) :
 # Général : 1002413 ; 452671 ; 45.16 %.
 # Technologique : 248484 ; 94918 ; 38.20 %.
@@ -97,8 +98,15 @@ INNER JOIN proposition p
 # Écart général/technologique : 6.96 points. Le bac pro arrive deuxième.
 # Les formations demandées peuvent expliquer une partie des écarts.
 
+# ------------------------------------------------------------------------------
 # QUESTION 3 : À formations équivalentes, quels bacs ont les meilleurs taux ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # Même calcul que Q2, regroupé par intitulé de formation.
+# HAVING filtre les résultats après GROUP BY, contrairement à WHERE
+# qui filtre les lignes avant le regroupement. On conserve au moins
+# 30 candidatures par type de bac pour limiter les effets des faibles effectifs.
+# Ce seuil est un choix méthodologique, pas une garantie statistique.
 q3_taux_formations_equivalentes = """
 SELECT
     f.lib_for_voe_ins AS formation,
@@ -124,11 +132,7 @@ HAVING SUM(e.nb_voe_pp_bg + c.nb_voe_pc_bg) >= 30
    AND SUM(e.nb_voe_pp_bp + c.nb_voe_pc_bp) >= 30
 ORDER BY formation;
 """
-# HAVING filtre les résultats après GROUP BY, contrairement à WHERE
-# qui filtre les lignes avant le regroupement. On conserve au moins
-# 30 candidatures par type de bac pour limiter les effets des faibles effectifs.
-# Ce seuil est un choix méthodologique, pas une garantie statistique.
-#
+# RÉSULTAT ET EXPLICATION :
 # Résultats : 238 intitulés. Exemples (général ; techno ; pro) :
 # Licence informatique : 73.08 ; 40.16 ; 32.35 %.
 # BUT informatique : 35.67 ; 44.28 ; 1.38 %.
@@ -139,7 +143,10 @@ ORDER BY formation;
 # en BUT et les professionnels en BTS, avec des exceptions.
 # Même intitulé ne signifie pas même établissement ni même année.
 
+# ------------------------------------------------------------------------------
 # QUESTION 4 : La répartition des admis correspond-elle à celle des vœux ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # acc_bg, acc_bt, acc_bp : admis issus des trois types de bac.
 # CTE effectifs : calcule les volumes par bac.
 # CTE totaux : conserve ces volumes et calcule les totaux des trois bacs.
@@ -192,6 +199,7 @@ SELECT
     ROUND(100.0 * admis_bp / NULLIF(total_admis, 0), 2)
 FROM totaux;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats (vœux ; admis ; part vœux ; part admis) :
 # Général : 1002413 ; 63219 ; 72.70 % ; 67.87 %.
 # Technologique : 248484 ; 17981 ; 18.02 % ; 19.30 %.
@@ -202,7 +210,10 @@ FROM totaux;
 # des admis supérieure à leur part des candidatures. Ce ne sont pas des taux
 # individuels d'admission : une personne peut formuler plusieurs vœux.
 
+# ------------------------------------------------------------------------------
 # QUESTION 5 : Les écarts se retrouvent-ils dans les deux académies et années ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
 # acad_mies : académie de l'établissement (pas celle d'origine du candidat).
 # session : année ; GROUP BY académie et session donne quatre groupes.
 q5_ecarts_academie_session = """
@@ -228,6 +239,7 @@ INNER JOIN proposition p
 GROUP BY l.acad_mies, l.session
 ORDER BY l.acad_mies, l.session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Résultats (vœux général ; taux ; vœux techno ; taux ; vœux pro ; taux) :
 # Amiens 2024 : 85325 ; 48.08 ; 30071 ; 42.44 ; 16215 ; 44.69.
 # Amiens 2025 : 87034 ; 46.72 ; 31351 ; 37.99 ; 17117 ; 42.90.
@@ -250,41 +262,27 @@ ORDER BY l.acad_mies, l.session;
 # regroupement par intitulé, seuil de 30 choisi pour Q3, autres profils exclus.
 # Les résultats ne démontrent ni une causalité ni une préférence des établissements.
 
-# Exécution des requêtes
-cur = conn.cursor()
-try:
-    cur.execute("USE SCHEMA PCS_DATA.STAGING")
+# ==============================================================================
+# EXÉCUTION DES REQUÊTES
+# ==============================================================================
+# Les résultats sont mis en cache 1 h dans .cache_snowflake/ (voir snowflake_client.py).
+# Pour forcer une lecture fraîche : client.query(sql, refresh=True).
+with client:
+    df_q1 = client.query(q1_formations_demandees_bac)
+    df_q2 = client.query(q2_taux_proposition_bac)
+    df_q3 = client.query(q3_taux_formations_equivalentes)
+    df_q4 = client.query(q4_repartition_voeux_vs_admis)
+    df_q5 = client.query(q5_ecarts_academie_session)
 
-    cur.execute(q1_formations_demandees_bac)
-    df_q1 = cur.fetch_pandas_all()
+# ==============================================================================
+# AFFICHAGE DES RÉSULTATS
+# ==============================================================================
+# resultats = [
+#     ("Q1. Formations les plus demandées selon le bac", df_q1, 20),
+#     ("Q2. Taux de proposition par type de bac", df_q2),
+#     ("Q3. Taux à formations équivalentes", df_q3, 20),
+#     ("Q4. Répartition des vœux vs admis par type de bac", df_q4),
+#     ("Q5. Écarts par académie et par année", df_q5),
+# ]
 
-    cur.execute(q2_taux_proposition_bac)
-    df_q2 = cur.fetch_pandas_all()
-
-    cur.execute(q3_taux_formations_equivalentes)
-    df_q3 = cur.fetch_pandas_all()
-
-    cur.execute(q4_repartition_voeux_vs_admis)
-    df_q4 = cur.fetch_pandas_all()
-
-    cur.execute(q5_ecarts_academie_session)
-    df_q5 = cur.fetch_pandas_all()
-
-finally:
-    cur.close()
-    conn.close()
-
-print(f"\n=== Q1. Formations les plus demandées selon le bac ({len(df_q1)} lignes, top 20) ===")
-print(df_q1.head(20).to_string(index=False))
-
-print("\n=== Q2. Taux de proposition par type de bac ===")
-print(df_q2.to_string(index=False))
-
-print(f"\n=== Q3. Taux à formations équivalentes ({len(df_q3)} lignes, aperçu 20) ===")
-print(df_q3.head(20).to_string(index=False))
-
-print("\n=== Q4. Répartition des vœux vs admis par type de bac ===")
-print(df_q4.to_string(index=False))
-
-print("\n=== Q5. Écarts par académie et par année ===")
-print(df_q5.to_string(index=False))
+# afficher_resultats(resultats)
