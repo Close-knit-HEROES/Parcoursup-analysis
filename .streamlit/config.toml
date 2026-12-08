@@ -1,0 +1,15 @@
+# Thème général de l'application
+[theme]
+base = "light"
+primaryColor = "#206C75"
+backgroundColor = "#F5F7FA"
+secondaryBackgroundColor = "#E8EDF2"
+textColor = "#24343D"
+font = "sans serif"
+
+# Personnalisation de la barre latérale
+[theme.sidebar]
+backgroundColor = "#203E48"
+secondaryBackgroundColor = "#365862"
+textColor = "#FFFFFF"
+primaryColor = "#B8A0D8"
