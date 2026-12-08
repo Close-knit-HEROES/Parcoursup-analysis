@@ -1,35 +1,30 @@
 # import des packages
-import os
+import sys
 from pathlib import Path
-from dotenv import load_dotenv, find_dotenv
-import snowflake.connector
-import pandas as pd
 
-# chargement des paramètres snowflake
-dotenv_path = find_dotenv()
-if dotenv_path:
-    load_dotenv(dotenv_path)
-else:
-    fallback_env = Path(__file__).resolve().parent.parent / "Exploration" / ".env"
-    load_dotenv(fallback_env if fallback_env.exists() else None)
+# Permet de trouver affichage.py et snowflake_client.py même s'ils sont à la racine du projet
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-conn = snowflake.connector.connect(
-    account="CQUEADP-IF55848",  # nom de mon compte snowflake
-    user="4C6FEF63@GMAIL.COM",  # email lié à mon compte
-    authenticator="PROGRAMMATIC_ACCESS_TOKEN",  # type d'authentification
-    token=os.environ["SNOWFLAKE_TOKEN"],  # variable liée à mon token
-    warehouse="PARCOURSUP",  # nom du warehouse
-    database="PCS_DATA",  # nom de la base de données
-    schema="STAGING",
-    enable_server_session_keep_alive_auto_detection=False,  # fermeture automatique de la bdd sans utilisation
-)
+from dotenv import load_dotenv
+load_dotenv(override=True)
+
+from affichage import afficher_resultats
+from snowflake_client import SnowflakeClient
+
+# connexion centralisée
+client = SnowflakeClient()
 
 # ==============================================================================
 # ANALYSE DES RÉSULTATS DU BACCALAURÉAT — Sessions 2024 et 2025
 # Académies de Lille et Amiens (source : analyse_resultats_bac.sql)
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
 # 1. Le nombre d'inscrits a-t-il augmenté ou diminué ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Additionne les inscrits par session (CTE nb_inscrits), puis compare chaque
+# session à la précédente avec LAG : différence absolue et évolution en %.
 q1_evolution_inscrits = """
 WITH nb_inscrits AS (
     SELECT
@@ -58,13 +53,19 @@ SELECT
 FROM comparaison_inscrits
 ORDER BY session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Entre 2024 et 2025, le nombre d'inscrits au
 # baccalauréat dans les académies de Lille et Amiens
 # est passé de 67 834 à 67 481.
 # Cela représente une diminution de 353 inscrits,
 # soit une baisse de 0,52 %.
 
+# ------------------------------------------------------------------------------
 # 2. Évolution du taux de réussite entre 2024 et 2025
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux de réussite par session (admis / présents), puis l'écart en
+# points avec la session précédente (LAG).
 q2_evolution_reussite = """
 WITH reussite_par_annee AS (
     SELECT
@@ -89,13 +90,19 @@ SELECT
 FROM comparaison_reussite
 ORDER BY session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Entre 2024 et 2025, le taux de réussite au
 # baccalauréat dans les académies de Lille et Amiens
 # est passé de 90,13 % à 90,47 %.
 # Cela représente une légère hausse de 0,34 point
 # de pourcentage.
 
+# ------------------------------------------------------------------------------
 # 3. Évolution du taux d'absentéisme
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux d'absentéisme par session ((inscrits − présents) /
+# inscrits), puis l'écart en points avec la session précédente (LAG).
 q3_evolution_absenteisme = """
 WITH absenteisme AS (
     SELECT
@@ -120,12 +127,20 @@ SELECT
 FROM comparaison_absenteisme
 ORDER BY session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Entre 2024 et 2025, le taux d'absentéisme
 # dans les académies de Lille et Amiens
 # reste quasiment stable, autour de 0,59 %.
 # L'évolution est négligeable.
 
+# ------------------------------------------------------------------------------
 # 4 & 5. Quelle voie a connu la plus forte progression / la plus forte baisse ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux de réussite (admis / présents) par voie et par session,
+# compare 2025 à 2024 avec LAG partitionné par voie, puis trie par progression
+# décroissante : la première ligne est la plus forte progression, la dernière
+# la plus faible (ou la plus forte baisse).
 q4_5_evolution_par_voie = """
 WITH reussite_par_annee AS (
     SELECT
@@ -157,6 +172,7 @@ FROM comparaison_reussite
 WHERE session = 2025
 ORDER BY difference_points DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # La voie technologique connaît la plus forte
 # progression du taux de réussite entre 2024 et 2025,
 # avec une augmentation de 0,70 point de pourcentage.
@@ -166,7 +182,12 @@ ORDER BY difference_points DESC;
 # La voie professionnelle présente cependant
 # la progression la plus faible, avec +0,22 point.
 
+# ------------------------------------------------------------------------------
 # 6. Quel est l'écart entre les filles et les garçons ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux de réussite des filles et celui des garçons par session
+# (CASE WHEN sur le sexe), puis leur écart en points.
 q6_ecart_sexe = """
 WITH reussite_par_sexe AS (
     SELECT
@@ -193,6 +214,7 @@ SELECT
 FROM comparaison_sexe
 ORDER BY session;
 """
+# RÉSULTAT ET EXPLICATION :
 # Dans les académies de Lille et Amiens,
 # les filles présentent un taux de réussite supérieur
 # à celui des garçons en 2024 et en 2025.
@@ -200,7 +222,11 @@ ORDER BY session;
 # Malgré une amélioration des résultats pour les deux
 # sexes, l'écart se creuse légèrement.
 
+# ------------------------------------------------------------------------------
 # 6.b Écart entre les filles et les garçons par académie et par session
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Même calcul que la question 6, détaillé par académie et par session.
 q6b_ecart_sexe_academie = """
 WITH reussite_par_sexe AS (
     SELECT
@@ -230,6 +256,7 @@ SELECT
 FROM comparaison_sexe
 ORDER BY session, libelle_academie;
 """
+# RÉSULTAT ET EXPLICATION :
 # Dans les deux académies, les filles présentent
 # un taux de réussite supérieur à celui des garçons.
 #
@@ -242,7 +269,14 @@ ORDER BY session, libelle_academie;
 # L'académie d'Amiens présente l'écart le plus
 # important entre les filles et les garçons.
 
+# ------------------------------------------------------------------------------
 # 7. Quelles séries ou spécialités ont le plus progressé ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Harmonise d'abord les libellés de séries entre 2024 et 2025 (CASE : par
+# exemple 'GENERALE' devient 'BAC GENERAL'), puis calcule le taux de réussite
+# par série et session et la progression en points entre 2024 et 2025 (LAG),
+# triée de la plus forte à la plus faible.
 q7_progression_series = """
 WITH harmonisation_series AS (
     SELECT
@@ -290,6 +324,7 @@ FROM comparaison_reussite
 WHERE session = 2025
 ORDER BY difference_points DESC NULLS LAST;
 """
+# RÉSULTAT ET EXPLICATION :
 # Entre 2024 et 2025, le BAC STHR enregistre
 # la plus forte progression du taux de réussite,
 # passant de 92,41 % à 98,45 %, soit +6,04 points.
@@ -308,7 +343,12 @@ ORDER BY difference_points DESC NULLS LAST;
 # ANALYSE SELON LE STATUT DES CANDIDATS (2024-2025)
 # ==============================================================================
 
+# ------------------------------------------------------------------------------
 # Statut 1. Quels sont les statuts de candidats les plus représentés ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Additionne les inscrits par statut de candidat (scolaire, apprentissage,
+# formation continue...) et les trie du plus au moins représenté.
 statut_q1_inscrits = """
 SELECT
     rb.statut_candidat,
@@ -317,6 +357,7 @@ FROM resultats_bac rb
 GROUP BY rb.statut_candidat
 ORDER BY total_inscrits DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Conclusion :
 # Le statut scolaire est le plus représenté avec
 # 127 496 inscrits, suivi de l'apprentissage avec
@@ -327,7 +368,12 @@ ORDER BY total_inscrits DESC;
 # le cadre d'une scolarité classique sont donc
 # largement majoritaires sur les deux années étudiées.
 
+# ------------------------------------------------------------------------------
 # Statut 2. Quel statut présente le meilleur taux de réussite ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux de réussite (admis / présents) par statut de candidat, du
+# plus élevé au plus faible.
 statut_q2_reussite = """
 SELECT
     statut_candidat,
@@ -336,6 +382,7 @@ FROM resultats_bac rb
 GROUP BY rb.statut_candidat
 ORDER BY taux_reussite DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Conclusion :
 # Le statut scolaire présente le meilleur taux de
 # réussite avec 90,91 %, suivi de la formation
@@ -348,7 +395,12 @@ ORDER BY taux_reussite DESC;
 # Ces résultats doivent être nuancés en raison
 # des différences d'effectifs entre les statuts.
 
+# ------------------------------------------------------------------------------
 # Statut 3. Quel statut présente le plus fort taux d'échec ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux d'échec (refusés / présents) par statut de candidat, du plus
+# élevé au plus faible.
 statut_q3_echec = """
 SELECT
     rb.statut_candidat,
@@ -357,6 +409,7 @@ FROM resultats_bac rb
 GROUP BY rb.statut_candidat
 ORDER BY taux_echec DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Les candidats individuels présentent le taux
 # d'échec le plus élevé avec 47,90 %, suivis des
 # candidats en enseignement à distance avec 29,90 %.
@@ -365,7 +418,12 @@ ORDER BY taux_echec DESC;
 # L'écart entre ces deux statuts est de 38,81
 # points de pourcentage.
 
+# ------------------------------------------------------------------------------
 # Statut 4. Quel statut présente le plus fort taux d'absentéisme ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux d'absentéisme ((inscrits − présents) / inscrits) par statut
+# de candidat, du plus élevé au plus faible.
 statut_q4_absenteisme = """
 SELECT
     rb.statut_candidat,
@@ -374,6 +432,7 @@ FROM resultats_bac rb
 GROUP BY rb.statut_candidat
 ORDER BY taux_absent DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Les candidats individuels présentent le taux
 # d'absentéisme le plus élevé avec 36,99 %.
 # Ils sont suivis par les candidats en formation
@@ -383,7 +442,12 @@ ORDER BY taux_absent DESC;
 # Ces résultats montrent des écarts importants
 # entre les différents statuts de candidats.
 
+# ------------------------------------------------------------------------------
 # Statut 5. Les écarts de réussite entre les statuts varient-ils selon la voie ?
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux de réussite par statut de candidat et par voie, pour voir si
+# les écarts entre statuts changent selon la voie.
 statut_q5_reussite_par_voie = """
 SELECT
     statut_candidat,
@@ -393,6 +457,7 @@ FROM resultats_bac rb
 GROUP BY rb.statut_candidat, rb.voie
 ORDER BY rb.voie, taux_reussite DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Conclusion :
 # Les écarts de réussite entre les statuts varient
 # selon la voie du baccalauréat.
@@ -409,7 +474,12 @@ ORDER BY rb.voie, taux_reussite DESC;
 # et technologique (42,83 points).
 # Ces résultats restent à nuancer selon les effectifs.
 
+# ------------------------------------------------------------------------------
 # Statut 6.1 Comparaison des taux de réussite par statut et par année
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Calcule le taux de réussite par statut de candidat et par session (2024 et
+# 2025), en vue de comparer les deux années.
 statut_q6_1_reussite_annuelle = """
 SELECT
     statut_candidat,
@@ -419,8 +489,18 @@ FROM resultats_bac rb
 GROUP BY rb.statut_candidat, rb.session
 ORDER BY rb.statut_candidat, rb.session ASC;
 """
+# RÉSULTAT ET EXPLICATION :
+# Résultat : un taux de réussite par statut et par session (une ligne par couple).
+# Explication : ces taux servent de base à la requête 6.2 ci-dessous, qui en
+# calcule l'évolution chiffrée.
 
+# ------------------------------------------------------------------------------
 # Statut 6.2 Évolution des taux de réussite entre 2024 et 2025 en points de pourcentage
+# ------------------------------------------------------------------------------
+# EXPLICATION DE LA REQUÊTE :
+# Met les taux de réussite 2024 et 2025 côte à côte pour chaque statut
+# (MAX(CASE WHEN session = ...)), puis calcule l'évolution en points de
+# pourcentage, de la plus forte hausse à la plus forte baisse.
 statut_q6_2_evolution_reussite = """
 WITH taux_de_reussite_par_annee AS (
     SELECT
@@ -440,6 +520,7 @@ FROM taux_de_reussite_par_annee
 GROUP BY statut_candidat
 ORDER BY evolution DESC;
 """
+# RÉSULTAT ET EXPLICATION :
 # Conclusion :
 # Entre 2024 et 2025, quatre statuts sur cinq
 # connaissent une progression du taux de réussite.
@@ -458,74 +539,45 @@ ORDER BY evolution DESC;
 # Ces évolutions restent à nuancer selon les effectifs
 # de chaque statut et de chaque année.
 
-# Exécution des requêtes
-cur = conn.cursor()
-try:
-    cur.execute("USE SCHEMA PCS_DATA.STAGING")
+# ==============================================================================
+# EXÉCUTION DES REQUÊTES
+# ==============================================================================
+# Les résultats sont mis en cache 1 h dans .cache_snowflake/ (voir snowflake_client.py).
+# Pour forcer une lecture fraîche : client.query(sql, refresh=True).
+with client:
+    df_q1_inscrits = client.query(q1_evolution_inscrits)
+    df_q2_reussite = client.query(q2_evolution_reussite)
+    df_q3_absenteisme = client.query(q3_evolution_absenteisme)
+    df_q4_5_voie = client.query(q4_5_evolution_par_voie)
+    df_q6_sexe = client.query(q6_ecart_sexe)
+    df_q6b_sexe_acad = client.query(q6b_ecart_sexe_academie)
+    df_q7_series = client.query(q7_progression_series)
+    df_statut_q1 = client.query(statut_q1_inscrits)
+    df_statut_q2 = client.query(statut_q2_reussite)
+    df_statut_q3 = client.query(statut_q3_echec)
+    df_statut_q4 = client.query(statut_q4_absenteisme)
+    df_statut_q5 = client.query(statut_q5_reussite_par_voie)
+    df_statut_q6_1 = client.query(statut_q6_1_reussite_annuelle)
+    df_statut_q6_2 = client.query(statut_q6_2_evolution_reussite)
 
-    cur.execute(q1_evolution_inscrits)
-    df_q1_inscrits = cur.fetch_pandas_all()
+# ==============================================================================
+# AFFICHAGE DES RÉSULTATS
+# ==============================================================================
+# resultats = [
+#     ("1. Évolution du nombre d'inscrits", df_q1_inscrits),
+#     ("2. Évolution du taux de réussite", df_q2_reussite),
+#     ("3. Évolution du taux d'absentéisme", df_q3_absenteisme),
+#     ("4 & 5. Évolution par voie (2024 -> 2025)", df_q4_5_voie),
+#     ("6. Écart filles / garçons (global)", df_q6_sexe),
+#     ("6.b Écart filles / garçons par académie", df_q6b_sexe_acad),
+#     ("7. Progression par série harmonisée", df_q7_series),
+#     ("Statut 1. Représentation des statuts", df_statut_q1),
+#     ("Statut 2. Taux de réussite par statut", df_statut_q2),
+#     ("Statut 3. Taux d'échec par statut", df_statut_q3),
+#     ("Statut 4. Taux d'absentéisme par statut", df_statut_q4),
+#     ("Statut 5. Taux de réussite par statut et voie", df_statut_q5),
+#     ("Statut 6.1 Taux de réussite par statut et année", df_statut_q6_1),
+#     ("Statut 6.2 Évolution du taux de réussite par statut", df_statut_q6_2),
+# ]
 
-    cur.execute(q2_evolution_reussite)
-    df_q2_reussite = cur.fetch_pandas_all()
-
-    cur.execute(q3_evolution_absenteisme)
-    df_q3_absenteisme = cur.fetch_pandas_all()
-
-    cur.execute(q4_5_evolution_par_voie)
-    df_q4_5_voie = cur.fetch_pandas_all()
-
-    cur.execute(q6_ecart_sexe)
-    df_q6_sexe = cur.fetch_pandas_all()
-
-    cur.execute(q6b_ecart_sexe_academie)
-    df_q6b_sexe_acad = cur.fetch_pandas_all()
-
-    cur.execute(q7_progression_series)
-    df_q7_series = cur.fetch_pandas_all()
-
-    cur.execute(statut_q1_inscrits)
-    df_statut_q1 = cur.fetch_pandas_all()
-
-    cur.execute(statut_q2_reussite)
-    df_statut_q2 = cur.fetch_pandas_all()
-
-    cur.execute(statut_q3_echec)
-    df_statut_q3 = cur.fetch_pandas_all()
-
-    cur.execute(statut_q4_absenteisme)
-    df_statut_q4 = cur.fetch_pandas_all()
-
-    cur.execute(statut_q5_reussite_par_voie)
-    df_statut_q5 = cur.fetch_pandas_all()
-
-    cur.execute(statut_q6_1_reussite_annuelle)
-    df_statut_q6_1 = cur.fetch_pandas_all()
-
-    cur.execute(statut_q6_2_evolution_reussite)
-    df_statut_q6_2 = cur.fetch_pandas_all()
-
-finally:
-    cur.close()
-    conn.close()
-
-resultats = [
-    ("1. Évolution du nombre d'inscrits", df_q1_inscrits),
-    ("2. Évolution du taux de réussite", df_q2_reussite),
-    ("3. Évolution du taux d'absentéisme", df_q3_absenteisme),
-    ("4 & 5. Évolution par voie (2024 -> 2025)", df_q4_5_voie),
-    ("6. Écart filles / garçons (global)", df_q6_sexe),
-    ("6.b Écart filles / garçons par académie", df_q6b_sexe_acad),
-    ("7. Progression par série harmonisée", df_q7_series),
-    ("Statut 1. Représentation des statuts", df_statut_q1),
-    ("Statut 2. Taux de réussite par statut", df_statut_q2),
-    ("Statut 3. Taux d'échec par statut", df_statut_q3),
-    ("Statut 4. Taux d'absentéisme par statut", df_statut_q4),
-    ("Statut 5. Taux de réussite par statut et voie", df_statut_q5),
-    ("Statut 6.1 Taux de réussite par statut et année", df_statut_q6_1),
-    ("Statut 6.2 Évolution du taux de réussite par statut", df_statut_q6_2),
-]
-
-for titre, df in resultats:
-    print(f"\n=== {titre} ===")
-    print(df.to_string(index=False))
+# afficher_resultats(resultats)
