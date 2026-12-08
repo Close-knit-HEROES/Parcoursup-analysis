@@ -1,4 +1,5 @@
 import streamlit as st
+from auth import is_authenticated, render_login_page, render_sidebar_user
 from utils import charger_donnees, appliquer_filtres
 
 # ==============================================================================
@@ -13,6 +14,24 @@ st.set_page_config(
 )
 
 # ==============================================================================
+# CONTRÔLE D'AUTHENTIFICATION
+# ==============================================================================
+
+if not is_authenticated():
+    def _page_connexion() -> None:
+        render_login_page(
+            app_title="Baccalauréat & Parcoursup",
+            subtitle="Connectez-vous avec un compte autorisé pour accéder au tableau de bord.",
+        )
+
+    navigation = st.navigation(
+        [st.Page(_page_connexion, title="Connexion", icon=":material/lock:")],
+        position="hidden",
+    )
+    navigation.run()
+    st.stop()
+
+# ==============================================================================
 # 2. CHARGEMENT DES DONNÉES
 # ==============================================================================
 
@@ -24,47 +43,47 @@ df_bac, df_pcs, mode = charger_donnees()
 
 pages = [
     st.Page(
-        "pages/1_Vue_ensemble.py",
+        "app_pages/1_Vue_ensemble.py",
         title="Vue d'ensemble",
         icon="🏠"
     ),
     st.Page(
-        "pages/2_Baccalaureat.py",
+        "app_pages/2_Baccalaureat.py",
         title="Baccalauréat",
         icon="🎓"
     ),
     st.Page(
-        "pages/3_Offre_et_demande.py",
+        "app_pages/3_Offre_et_demande.py",
         title="Offre et demande",
         icon="📊"
     ),
     st.Page(
-        "pages/4_Comparaison_academies.py",
+        "app_pages/4_Comparaison_academies.py",
         title="Comparaison des académies",
         icon="📍"
     ),
     st.Page(
-        "pages/5_Processus_admission.py",
+        "app_pages/5_Processus_admission.py",
         title="Processus d'admission",
         icon="📈"
     ),
     st.Page(
-        "pages/6_Profils_et_disparites.py",
+        "app_pages/6_Profils_et_disparites.py",
         title="Profils et disparités",
         icon="👥"
     ),
     st.Page(
-        "pages/7_Croisement_Bac_Parcoursup.py",
+        "app_pages/7_Croisement_Bac_Parcoursup.py",
         title="Croisement Bac / Parcoursup",
         icon="🔗"
     ),
     st.Page(
-        "pages/8_Exploration.py",
+        "app_pages/8_Exploration.py",
         title="Exploration des données",
         icon="🔍"
     ),
     st.Page(
-        "pages/9_Methodologie.py",
+        "app_pages/9_Methodologie.py",
         title="Méthodologie et limites",
         icon="📚"
     ),
@@ -79,6 +98,7 @@ navigation = st.navigation(pages, position="hidden")
 
 st.sidebar.title("🎓 Baccalauréat & Parcoursup")
 st.sidebar.caption(f"Source : {mode}")
+render_sidebar_user()
 
 st.sidebar.divider()
 
