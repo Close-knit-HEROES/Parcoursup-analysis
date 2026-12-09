@@ -1,0 +1,506 @@
+# ==============================================================================
+# IMPORTATION DES BIBLIOTHÈQUES
+# ==============================================================================
+
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+
+# Importation des couleurs communes du projet
+from utils import COULEURS_ACADEMIES
+
+# ==============================================================================
+# RÉCUPÉRATION DES DONNÉES ET DES FILTRES
+# ==============================================================================
+
+# Récupération des données filtrées
+df_bac = st.session_state["df_bac_filtre"].copy()
+df_pcs = st.session_state["df_pcs_filtre"].copy()
+
+# Récupération des filtres sélectionnés
+annee = st.session_state["annee"]
+academie = st.session_state["academie"]
+
+# Récupération des données pour la comparaison annuelle
+df_bac_evolution = st.session_state["df_bac"].copy()
+df_pcs_evolution = st.session_state["df_pcs"].copy()
+
+# Conservation du filtre géographique
+if academie != "Toutes les académies":
+    df_bac_evolution = df_bac_evolution[
+        df_bac_evolution["academie"] == academie
+    ]
+
+    df_pcs_evolution = df_pcs_evolution[
+        df_pcs_evolution["academie"] == academie
+    ]
+
+# ==============================================================================
+# TITRE DE LA PAGE
+# ==============================================================================
+
+st.title("Vue d'ensemble")
+
+st.caption("Baccalauréat et Parcoursup — Académies de Lille et d'Amiens")
+
+# ==============================================================================
+# CONTEXTE ET PROBLÉMATIQUE MÉTIER
+# ==============================================================================
+
+st.header("Contexte de l'étude")
+
+st.markdown("""
+Le passage du baccalauréat à l'enseignement supérieur constitue
+une étape importante dans le parcours des élèves.
+
+Ce dashboard analyse les résultats du baccalauréat ainsi que
+les données de Parcoursup dans les académies de Lille et d'Amiens
+pour les années 2024 et 2025.
+
+L'objectif est de mieux comprendre les dynamiques de réussite,
+d'orientation et d'accès à l'enseignement supérieur.
+""")
+
+st.subheader("Problématique métier")
+
+st.info("""
+Comment les résultats du baccalauréat, l'offre de formation
+et les choix d'orientation sur Parcoursup permettent-ils
+de comprendre les dynamiques d'accès à l'enseignement supérieur
+dans les académies de Lille et d'Amiens ?
+""")
+
+st.divider()
+
+# ==============================================================================
+# PÉRIMÈTRE ET SOURCES DE DONNÉES
+# ==============================================================================
+
+st.header("Périmètre de l'étude")
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    st.subheader("📍 Géographie")
+    st.markdown("""
+    - Académie de Lille
+    - Académie d'Amiens
+    """)
+
+with col2:
+    st.subheader("📅 Période")
+    st.markdown("""
+    - Session 2024
+    - Session 2025
+    """)
+
+with col3:
+    st.subheader("📂 Sources")
+    st.markdown("""
+    - [Baccalauréat](https://www.data.gouv.fr/explore/le-baccalaureat-par-academie)
+    - [Parcoursup 2024](https://data.enseignementsup-recherche.gouv.fr/explore/assets/fr-esr-parcoursup_2024/view/)
+    - [Parcoursup 2025](https://data.enseignementsup-recherche.gouv.fr/explore/assets/fr-esr-parcoursup/view/)
+    """)
+
+st.divider()
+
+# ==============================================================================
+# CALCUL DES INDICATEURS CLÉS (KPI)
+# ==============================================================================
+
+# Nombre de diplômés du baccalauréat
+nb_diplomes = df_bac["nb_admis_totaux"].sum()
+
+# Nombre de places proposées sur Parcoursup
+nb_places = df_pcs["capa_fin"].sum()
+
+# Nombre de vœux formulés
+nb_voeux = df_pcs["voe_tot"].sum()
+
+# Nombre de propositions d'admission
+nb_propositions = df_pcs["propositions_totales"].sum()
+
+# Nombre d'admissions
+nb_admissions = df_pcs["admis_total"].sum()
+
+# ==============================================================================
+# CALCUL DES ÉVOLUTIONS ENTRE 2024 ET 2025
+# ==============================================================================
+
+def calculer_evolution(df, colonne):
+
+    # Calcul du total pour chaque année
+    valeur_2024 = df[df["session"] == 2024][colonne].sum()
+    valeur_2025 = df[df["session"] == 2025][colonne].sum()
+
+    # Éviter une division par zéro
+    if valeur_2024 == 0:
+        return None
+
+    # Calcul du pourcentage d'évolution
+    return (valeur_2025 - valeur_2024) / valeur_2024 * 100
+
+
+# Évolution des cinq indicateurs
+evolution_diplomes = calculer_evolution(df_bac_evolution, "nb_admis_totaux")
+evolution_places = calculer_evolution(df_pcs_evolution, "capa_fin")
+evolution_voeux = calculer_evolution(df_pcs_evolution, "voe_tot")
+evolution_propositions = calculer_evolution(df_pcs_evolution, "propositions_totales")
+evolution_admissions = calculer_evolution(df_pcs_evolution, "admis_total")
+
+# ==============================================================================
+# AFFICHAGE DES INDICATEURS CLÉS
+# ==============================================================================
+
+st.header("Les chiffres clés")
+
+st.caption("Les évolutions comparent les sessions 2025 et 2024.")
+
+# Fonction de formatage des pourcentages
+def formater_evolution(valeur):
+    if valeur is None:
+        return "Non calculable"
+    return f"{valeur:+.2f} %"
+
+col1, col2, col3, col4, col5 = st.columns(5)
+
+col1.metric(
+    "Diplômés du Bac",
+    f"{nb_diplomes:,.0f}".replace(",", " "),
+    delta=formater_evolution(evolution_diplomes),
+    delta_color="off"
+)
+
+col2.metric(
+    "Places proposées",
+    f"{nb_places:,.0f}".replace(",", " "),
+    delta=formater_evolution(evolution_places),
+    delta_color="off"
+)
+
+col3.metric(
+    "Vœux formulés",
+    f"{nb_voeux:,.0f}".replace(",", " "),
+    delta=formater_evolution(evolution_voeux),
+    delta_color="off"
+)
+
+col4.metric(
+    "Propositions d'admission",
+    f"{nb_propositions:,.0f}".replace(",", " "),
+    delta=formater_evolution(evolution_propositions),
+    delta_color="off"
+)
+
+col5.metric(
+    "Admissions",
+    f"{nb_admissions:,.0f}".replace(",", " "),
+    delta=formater_evolution(evolution_admissions),
+    delta_color="off"
+)
+
+st.divider()
+
+# ==============================================================================
+# GRAPHIQUES DE SYNTHÈSE
+# ==============================================================================
+
+st.header("Évolution et comparaison des académies")
+
+col_graph1, col_graph2 = st.columns(2)
+
+# Regroupement des diplômés par année et par académie
+df_diplomes = df_bac.groupby(
+    ["session", "academie"],
+    as_index=False
+)["nb_admis_totaux"].sum()
+
+# Création du graphique
+fig_diplomes = px.bar(
+    df_diplomes,
+    x="session",
+    y="nb_admis_totaux",
+    color="academie",
+    barmode="group",
+    color_discrete_map=COULEURS_ACADEMIES,
+    title="Nombre de diplômés du baccalauréat",
+    labels={
+        "session": "Année",
+        "nb_admis_totaux": "Nombre de diplômés",
+        "academie": "Académie"
+    },
+    text_auto=True
+)
+
+# Affichage des années sans décimales
+fig_diplomes.update_xaxes(type="category")
+# Espacement entre les barres
+fig_diplomes.update_layout(
+    bargap=0.35,
+    bargroupgap=0.15
+)
+
+# Affichage du graphique dans Streamlit
+col_graph1.plotly_chart(fig_diplomes, use_container_width=True)
+
+# ==============================================================================
+# TENSION SUR LES FORMATIONS PARCOURSUP
+# ==============================================================================
+
+# Regroupement des données par année et par académie
+df_tension = df_pcs[df_pcs["capa_fin"] > 0].groupby(
+    ["session", "academie"],
+    as_index=False
+)[["voe_tot", "capa_fin"]].sum()
+
+# Calcul du nombre de vœux par place
+df_tension["tension"] = (
+    df_tension["voe_tot"] / df_tension["capa_fin"]
+)
+
+# Création du graphique
+fig_tension = px.bar(
+    df_tension,
+    x="session",
+    y="tension",
+    color="academie",
+    barmode="group",
+    color_discrete_map=COULEURS_ACADEMIES,
+    title="Nombre de vœux par place disponible",
+    labels={
+        "session": "Année",
+        "tension": "Vœux par place",
+        "academie": "Académie"
+    },
+    text_auto=".2f"
+)
+
+# Personnalisation du graphique
+fig_tension.update_xaxes(type="category")
+
+fig_tension.update_layout(
+    bargap=0.35,
+    bargroupgap=0.15
+)
+
+# Affichage du graphique
+col_graph2.plotly_chart(fig_tension, use_container_width=True)
+
+col_graph2.caption(
+    "Les formations dont la capacité d'accueil est nulle "
+    "ou manquante sont exclues du calcul."
+)
+
+# ==============================================================================
+# TAUX DE RÉUSSITE AU BACCALAURÉAT
+# ==============================================================================
+
+# Création de la deuxième ligne de graphiques
+col_graph3, col_graph4 = st.columns(2)
+
+# Regroupement des effectifs par année et par académie
+df_reussite = df_bac.groupby(
+    ["session", "academie"],
+    as_index=False
+)[["nb_admis_totaux", "nb_presents"]].sum()
+
+# Exclusion des groupes sans candidat présent
+df_reussite = df_reussite[df_reussite["nb_presents"] > 0].copy()
+
+# Calcul du taux de réussite
+df_reussite["taux_reussite"] = (
+    df_reussite["nb_admis_totaux"] /
+    df_reussite["nb_presents"] * 100
+)
+
+# Création du graphique
+fig_reussite = px.bar(
+    df_reussite,
+    x="session",
+    y="taux_reussite",
+    color="academie",
+    barmode="group",
+    color_discrete_map=COULEURS_ACADEMIES,
+    title="Taux de réussite au baccalauréat",
+    labels={
+        "session": "Année",
+        "taux_reussite": "Taux de réussite (%)",
+        "academie": "Académie"
+    },
+    text_auto=".2f"
+)
+
+# Personnalisation du graphique
+fig_reussite.update_xaxes(type="category")
+
+fig_reussite.update_yaxes(
+    range=[0, 100],
+    ticksuffix=" %"
+)
+
+fig_reussite.update_layout(
+    bargap=0.35,
+    bargroupgap=0.15
+)
+
+# Affichage du graphique
+col_graph3.plotly_chart(
+    fig_reussite,
+    use_container_width=True
+)
+
+# ==============================================================================
+# ADMISSIONS SUR PARCOURSUP
+# ==============================================================================
+
+# Regroupement des admissions par année et par académie
+df_admissions = df_pcs.groupby(
+    ["session", "academie"],
+    as_index=False
+)["admis_total"].sum()
+
+# Création du graphique
+fig_admissions = px.bar(
+    df_admissions,
+    x="session",
+    y="admis_total",
+    color="academie",
+    barmode="group",
+    color_discrete_map=COULEURS_ACADEMIES,
+    title="Nombre d'admissions sur Parcoursup",
+    labels={
+        "session": "Année",
+        "admis_total": "Nombre d'admissions",
+        "academie": "Académie"
+    },
+    text_auto=True
+)
+
+# Personnalisation du graphique
+fig_admissions.update_xaxes(type="category")
+
+fig_admissions.update_layout(
+    bargap=0.35,
+    bargroupgap=0.15
+)
+
+# Affichage dans la quatrième colonne
+col_graph4.plotly_chart(
+    fig_admissions,
+    use_container_width=True
+)
+
+# ==============================================================================
+# PRINCIPAUX CONSTATS MÉTIER
+# ==============================================================================
+
+st.header("Principaux constats métier")
+
+st.caption(
+    "Les constats d'évolution comparent 2024 et 2025 "
+    "pour le périmètre géographique sélectionné."
+)
+
+st.subheader("🎓 Réussite au baccalauréat")
+
+st.markdown(f"""
+Le nombre de diplômés du baccalauréat présente une évolution
+de **{formater_evolution(evolution_diplomes)}** entre 2024 et 2025.
+""")
+
+# Calcul du taux de réussite pour chaque année
+df_taux_annuel = df_bac_evolution.groupby("session")[
+    ["nb_admis_totaux", "nb_presents"]
+].sum()
+
+df_taux_annuel["taux_reussite"] = (
+    df_taux_annuel["nb_admis_totaux"] /
+    df_taux_annuel["nb_presents"] * 100
+)
+
+# Récupération des taux de réussite
+taux_2024 = df_taux_annuel.loc[2024, "taux_reussite"]
+taux_2025 = df_taux_annuel.loc[2025, "taux_reussite"]
+
+# Calcul de l'écart en points de pourcentage
+ecart_reussite = taux_2025 - taux_2024
+
+# Affichage du constat
+st.markdown(f"""
+Le taux de réussite passe de **{taux_2024:.2f} % en 2024**
+à **{taux_2025:.2f} % en 2025**, soit une évolution de
+**{ecart_reussite:+.2f} point(s) de pourcentage**.
+""")
+
+# Constat sur l'offre et la demande
+st.subheader("📊 Tension sur Parcoursup")
+
+st.markdown(f"""
+Entre 2024 et 2025 :
+
+- Le nombre de places proposées évolue de
+  **{formater_evolution(evolution_places)}**.
+- Le nombre de vœux formulés évolue de
+  **{formater_evolution(evolution_voeux)}**.
+""")
+
+# Interprétation dynamique des évolutions
+if evolution_voeux is not None and evolution_places is not None:
+
+    if evolution_voeux > evolution_places:
+        st.markdown("""
+        La demande évolue plus rapidement que l'offre,
+        ce qui suggère une augmentation de la pression
+        sur les formations.
+        """)
+
+    elif evolution_voeux < evolution_places:
+        st.markdown("""
+        L'offre évolue plus rapidement que la demande,
+        ce qui suggère une diminution de la pression
+        sur les formations.
+        """)
+
+    else:
+        st.markdown("""
+        L'offre et la demande évoluent au même rythme.
+        """)
+
+# Constat sur les admissions
+st.subheader("🎓 Accès à l'enseignement supérieur")
+
+st.markdown(f"""
+Entre 2024 et 2025 :
+
+- Le nombre de propositions d'admission évolue de
+  **{formater_evolution(evolution_propositions)}**.
+- Le nombre d'admissions évolue de
+  **{formater_evolution(evolution_admissions)}**.
+""")
+
+# Interprétation dynamique des admissions
+if evolution_admissions is not None:
+
+    if evolution_admissions > 0:
+        st.markdown("""
+        Le nombre d'admissions augmente entre les deux sessions.
+        """)
+
+    elif evolution_admissions < 0:
+        st.markdown("""
+        Le nombre d'admissions diminue entre les deux sessions.
+        """)
+
+    else:
+        st.markdown("""
+        Le nombre d'admissions reste stable entre les deux sessions.
+        """)
+
+st.caption("""
+Les données du baccalauréat et de Parcoursup sont agrégées.
+Elles ne permettent pas de suivre individuellement le parcours
+des élèves entre l'obtention du baccalauréat et leur admission
+dans l'enseignement supérieur.
+""")
+
+st.divider()
