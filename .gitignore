@@ -1,3 +1,9 @@
 .DS_Store
+.venv/
 .venv
-.env__pycache__/
+.env
+**/.env
+__pycache__/
+*.pyc
+.cache_snowflake/
+.streamlit/secrets.toml

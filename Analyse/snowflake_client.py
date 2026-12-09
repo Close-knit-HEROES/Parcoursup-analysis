@@ -1,6 +1,5 @@
 import hashlib
 import os
-import pickle
 import time
 from pathlib import Path
 
@@ -40,7 +39,7 @@ class SnowflakeClient:
         """Ouvre une connexion à Snowflake via Programmatic Access Token (PAT)."""
         if self.conn is None or self.conn.is_closed():
             account = os.getenv("SNOWFLAKE_ACCOUNT")
-            user = os.getenv("SNOWFLAKE_USER")
+            user = os.getenv("SNOWFLAKE_USER") or os.getenv("user")
             token = (
                 os.getenv("SNOWFLAKE_TOKEN")
                 or os.getenv("SNOWFLAKE_PAT")
@@ -60,9 +59,9 @@ class SnowflakeClient:
                 authenticator="programmatic_access_token",
                 token=token,
                 role=os.getenv("SNOWFLAKE_ROLE"),
-                warehouse=os.getenv("SNOWFLAKE_WAREHOUSE"),
-                database=os.getenv("SNOWFLAKE_DATABASE") or "PCS_DATA",
-                schema=os.getenv("SNOWFLAKE_SCHEMA") or "STAGING",
+                warehouse=os.getenv("SNOWFLAKE_WAREHOUSE") or os.getenv("warehouse"),
+                database=os.getenv("SNOWFLAKE_DATABASE") or os.getenv("database") or "PCS_DATA",
+                schema=os.getenv("SNOWFLAKE_SCHEMA") or os.getenv("schema") or "STAGING",
                 enable_server_session_keep_alive_auto_detection=False,
             )
         return self.conn
@@ -82,7 +81,7 @@ class SnowflakeClient:
 
     def _get_cache_path(self, sql: str) -> Path:
         query_hash = hashlib.sha256(sql.strip().encode("utf-8")).hexdigest()
-        return self.cache_dir / f"{query_hash}.pkl"
+        return self.cache_dir / f"{query_hash}.parquet"
 
     def query(self, sql: str, refresh: bool = False) -> pd.DataFrame:
         """Exécute une requête SQL et retourne un DataFrame pandas (mis en cache 1 h)."""
@@ -91,8 +90,7 @@ class SnowflakeClient:
         if not refresh and cache_path.exists():
             age = time.time() - cache_path.stat().st_mtime
             if age < self.cache_ttl:
-                with open(cache_path, "rb") as f:
-                    return pickle.load(f)
+                return pd.read_parquet(cache_path)
 
         conn = self.connect()
         cur = conn.cursor()
@@ -107,7 +105,6 @@ class SnowflakeClient:
         finally:
             cur.close()
 
-        with open(cache_path, "wb") as f:
-            pickle.dump(df, f)
+        df.to_parquet(cache_path, index=False)
 
         return df
