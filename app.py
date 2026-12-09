@@ -1,27 +1,46 @@
+import os
+from pathlib import Path
+import sys
+from dotenv import load_dotenv, find_dotenv
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from auth import is_authenticated, render_login_page, render_sidebar_user
-from utils import charger_donnees, appliquer_filtres
+from utils import appliquer_filtres, charger_donnees
 
 # ==============================================================================
-# 1. CONFIGURATION DE L'APPLICATION
+# CONFIGURATION DE LA PAGE
 # ==============================================================================
-
 st.set_page_config(
-    page_title="Baccalauréat & Parcoursup",
+    page_title="Tableau de bord Bac & Parcoursup — Lille & Amiens",
     page_icon="🎓",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-# ==============================================================================
-# CONTRÔLE D'AUTHENTIFICATION
-# ==============================================================================
+dotenv_path = find_dotenv()
+if dotenv_path:
+    load_dotenv(dotenv_path)
+else:
+    fallback_env = PROJECT_ROOT / "Exploration" / ".env"
+    if fallback_env.exists():
+        load_dotenv(fallback_env)
 
+# ==============================================================================
+# AUTHENTIFICATION
+# ==============================================================================
 if not is_authenticated():
     def _page_connexion() -> None:
         render_login_page(
-            app_title="Baccalauréat & Parcoursup",
-            subtitle="Connectez-vous avec un compte autorisé pour accéder au tableau de bord.",
+            app_title="Tableau de bord Bac & Parcoursup",
+            subtitle="Connectez-vous avec un compte autorisé pour accéder aux données.",
         )
 
     navigation = st.navigation(
