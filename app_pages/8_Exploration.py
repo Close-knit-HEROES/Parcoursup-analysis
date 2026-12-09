@@ -26,4 +26,12 @@ col1.metric("Nombre de lignes", len(df))
 col2.metric("Nombre de colonnes", len(df.columns))
 
 # Affichage du tableau
-st.dataframe(df)
+st.dataframe(df, hide_index=True)
+
+# Téléchargement des données filtrées
+st.download_button(
+    label="Télécharger les données filtrées (CSV)",
+    data=df.to_csv(index=False, sep=";").encode("utf-8-sig"),
+    file_name=f"{choix}_filtre.csv",
+    mime="text/csv",
+)
