@@ -22,6 +22,7 @@ moderne, cohérente et accessible à un public non technique.
 | Vert canard | #398F83 | Couleur complémentaire |
 | Mauve irisé | #9474B4 | Couleur secondaire |
 | Blanc | #FFFFFF | Fond principal |
+| Rose framboise | #C34E83 | Session 2025 |
 | Gris foncé | #252A34 | Texte principal |
 
 ## 3. Conventions des graphiques
@@ -33,8 +34,12 @@ moderne, cohérente et accessible à un public non technique.
 
 ### Comparaison des années
 
-- 2024 : gris plume (#89919E)
-- 2025 : vert canard (#398F83)
+- 2024 : gris ardoise (#454B56)
+- 2025 : rose framboise (#C34E83)
+
+Les couleurs des sessions sont volontairement distinctes de celles
+des académies afin d'éviter toute confusion entre les comparaisons
+temporelles et géographiques.
 
 ### Comparaison des voies du baccalauréat
 
