@@ -5,6 +5,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+from pathlib import Path
 
 # Importation des couleurs communes du projet
 from utils import COULEURS_ACADEMIES
@@ -36,13 +37,36 @@ if academie != "Toutes les académies":
     ]
 
 # ==============================================================================
-# TITRE DE LA PAGE
+# BANNIÈRE ET TITRE DE LA PAGE
 # ==============================================================================
 
-st.title("Vue d'ensemble")
+st.title("Observatoire Bac & Parcoursup")
+st.caption("By Close-knit HEROES")
 
-st.caption("Baccalauréat et Parcoursup — Académies de Lille et d'Amiens")
+# Chemin vers la bannière d'accueil
+chemin_image = (
+    Path(__file__).resolve().parents[1]
+    / "assets"
+    / "images"
+    / "banniere_accueil.jpg"
+)
 
+# Création de deux colonnes
+col_texte, col_image = st.columns([1, 1.4], vertical_alignment="center")
+
+with col_texte:
+    st.markdown("**HAUTS-DE-FRANCE · 2024–2025**")
+
+    st.header("Et après le Bac, quelle direction ?")
+
+    st.markdown("""
+    Comprendre les parcours d'aujourd'hui pour construire
+    les opportunités de demain.
+    """)
+
+with col_image:
+    st.image(str(chemin_image), width="stretch")
+    st.caption("Illustration générée par IA")
 # ==============================================================================
 # CONTEXTE ET PROBLÉMATIQUE MÉTIER
 # ==============================================================================
