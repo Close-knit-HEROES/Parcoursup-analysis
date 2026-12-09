@@ -24,6 +24,8 @@ moderne, cohérente et accessible à un public non technique.
 | Blanc | #FFFFFF | Fond principal |
 | Rose framboise | #C34E83 | Session 2025 |
 | Gris foncé | #252A34 | Texte principal |
+| Bleu saphir | #456BA8 | Voie générale |
+| Ambre doré | #C58B45 | Voie technologique |
 
 ## 3. Conventions des graphiques
 
@@ -43,8 +45,8 @@ temporelles et géographiques.
 
 ### Comparaison des voies du baccalauréat
 
-- Général : bleu irisé (#206C75)
-- Technologique : mauve irisé (#9474B4)
+- Général : bleu saphir (#456BA8)
+- Technologique : ambre doré (#C58B45)
 - Professionnel : vert canard (#398F83)
 
 Les couleurs doivent rester identiques d'une page à l'autre
