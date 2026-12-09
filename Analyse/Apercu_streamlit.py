@@ -5,12 +5,19 @@ Lancement : streamlit run app.py
 
 import os
 from pathlib import Path
+import sys
 from dotenv import load_dotenv, find_dotenv
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from auth import render_sidebar_user, require_authentication
 
 # ==============================================================================
 # CONFIGURATION DE LA PAGE
@@ -26,16 +33,25 @@ dotenv_path = find_dotenv()
 if dotenv_path:
     load_dotenv(dotenv_path)
 else:
-    fallback_env = Path(__file__).resolve().parent.parent / "Exploration" / ".env"
+    fallback_env = PROJECT_ROOT / "Exploration" / ".env"
     if fallback_env.exists():
         load_dotenv(fallback_env)
+
+# ==============================================================================
+# AUTHENTIFICATION
+# ==============================================================================
+if not require_authentication(
+    app_title="Tableau de bord Bac & Parcoursup",
+    subtitle="Connectez-vous avec un compte autorisé pour accéder aux données.",
+):
+    st.stop()
 
 
 # ==============================================================================
 # CHARGEMENT DES DONNÉES (CSV SILVER LOCAUX OU FALLBACK SNOWFLAKE)
 # ==============================================================================
-BAC_CSV_PATH = Path("data/staging/bac_silver.csv")
-PCS_CSV_PATH = Path("data/staging/parcoursup_silver.csv")
+BAC_CSV_PATH = PROJECT_ROOT / "data" / "staging" / "bac_silver.csv"
+PCS_CSV_PATH = PROJECT_ROOT / "data" / "staging" / "parcoursup_silver.csv"
 
 
 @st.cache_data(show_spinner="Chargement des données...")
@@ -47,14 +63,23 @@ def charger_donnees():
     else:
         import snowflake.connector
 
+        sf_account = os.getenv("SNOWFLAKE_ACCOUNT")
+        sf_user = os.getenv("SNOWFLAKE_USER") or os.getenv("user")
+        sf_token = os.getenv("SNOWFLAKE_TOKEN")
+        if not sf_account or not sf_user or not sf_token:
+            raise ValueError(
+                "Variables d'environnement Snowflake manquantes "
+                "(SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_TOKEN)."
+            )
+
         conn = snowflake.connector.connect(
-            account="CQUEADP-IF55848",
-            user="4C6FEF63@GMAIL.COM",
+            account=sf_account,
+            user=sf_user,
             authenticator="PROGRAMMATIC_ACCESS_TOKEN",
-            token=os.environ["SNOWFLAKE_TOKEN"],
-            warehouse="PARCOURSUP",
-            database="PCS_DATA",
-            schema="STAGING",
+            token=sf_token,
+            warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "PARCOURSUP"),
+            database=os.getenv("SNOWFLAKE_DATABASE", "PCS_DATA"),
+            schema=os.getenv("SNOWFLAKE_SCHEMA", "STAGING"),
             enable_server_session_keep_alive_auto_detection=False,
         )
         try:
@@ -102,20 +127,6 @@ def charger_donnees():
     df_bac["academie"] = df_bac["libelle_academie"]
     df_pcs["academie"] = df_pcs["acad_mies"]
 
-    # Harmonisation des séries du bac pour les comparaisons 2024 vs 2025
-    mapping_series = {
-        "GENERALE": "BAC GENERAL",
-        "ST2S": "BAC ST2S",
-        "STAV": "BAC STAV",
-        "STD2A": "BAC STD2A",
-        "STHR": "BAC STHR",
-        "STI2D": "BAC STI2D",
-        "STL": "BAC STL",
-        "STMG": "BAC STMG",
-    }
-    if "serie" in df_bac.columns:
-        df_bac["serie_harmonisee"] = df_bac["serie"].replace(mapping_series)
-
     # Colonnes calculées utiles sur Parcoursup
     df_pcs["admis_total"] = df_pcs["acc_pp"].fillna(0) + df_pcs["acc_pc"].fillna(0)
     df_pcs["propositions_totales"] = (
@@ -142,6 +153,7 @@ df_bac_raw, df_pcs_raw, source_mode = charger_donnees()
 # ==============================================================================
 st.sidebar.title("🎓 Bac & Parcoursup")
 st.sidebar.caption(f"Source : {source_mode}")
+render_sidebar_user()
 
 page = st.sidebar.radio(
     "Navigation",
@@ -249,7 +261,7 @@ if page == "1. Vue d'ensemble & Capacités":
         )
         fig = px.bar(df_melt, x="label", y="Effectif", color="Indicateur", barmode="group", text_auto=".2s")
         fig.update_layout(xaxis_title="", yaxis_title="Effectif", legend_title="")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     with col2:
         st.subheader("Ancrage local & Remplissage Parcoursup (%)")
@@ -273,7 +285,7 @@ if page == "1. Vue d'ensemble & Capacités":
                 else "Taux de remplissage global (%)"
             )
         )
-        st.plotly_chart(fig2, use_container_width=True)
+        st.plotly_chart(fig2, width="stretch")
 
 
 # ==============================================================================
@@ -321,7 +333,7 @@ elif page == "2. Voies, Séries & Accès au Supérieur":
             title="Taux de réussite au Bac par voie (%)",
             labels={"taux_reussite_pct": "Réussite (%)", "voie": "Voie"},
         )
-        st.plotly_chart(fig_reussite, use_container_width=True)
+        st.plotly_chart(fig_reussite, width="stretch")
 
     with col2:
         fig_prop = px.bar(
@@ -334,7 +346,7 @@ elif page == "2. Voies, Séries & Accès au Supérieur":
             labels={"taux_proposition_pct": "Taux de proposition (%)", "type_bac": "Type de bac"},
         )
         fig_prop.update_layout(showlegend=False)
-        st.plotly_chart(fig_prop, use_container_width=True)
+        st.plotly_chart(fig_prop, width="stretch")
 
     st.subheader("Déséquilibre entre bacheliers produits et néo-bacheliers admis sur Parcoursup")
     bac_part = df_bac.groupby("voie", as_index=False)["nb_admis_totaux"].sum().rename(columns={"voie": "type_bac"})
@@ -353,33 +365,33 @@ elif page == "2. Voies, Séries & Accès au Supérieur":
             ]
         )
         fig_shift.update_layout(barmode="group", yaxis_title="Part (%)")
-        st.plotly_chart(fig_shift, use_container_width=True)
+        st.plotly_chart(fig_shift, width="stretch")
 
     with c2:
         st.dataframe(
             df_shift[["type_bac", "nb_admis_totaux", "part_bac_pct", "admis_neobac", "part_pcs_pct", "ecart_pts"]],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
     st.divider()
     col_s, col_f = st.columns(2)
     with col_s:
-        st.subheader("Réussite & Effectifs par série harmonisée")
-        g_ser = df_bac.groupby("serie_harmonisee", as_index=False)[["nb_inscrits", "nb_presents", "nb_admis_totaux"]].sum()
+        st.subheader("Réussite & Effectifs par série")
+        g_ser = df_bac.groupby("serie", as_index=False)[["nb_inscrits", "nb_presents", "nb_admis_totaux"]].sum()
         g_ser["taux_reussite_pct"] = (g_ser["nb_admis_totaux"] * 100 / g_ser["nb_presents"]).round(2)
         g_ser = g_ser.sort_values("nb_inscrits", ascending=True)
         fig_ser = px.bar(
             g_ser,
             x="nb_inscrits",
-            y="serie_harmonisee",
+            y="serie",
             orientation="h",
             color="taux_reussite_pct",
             color_continuous_scale="Tealgrn",
             text="taux_reussite_pct",
-            labels={"nb_inscrits": "Candidats inscrits", "serie_harmonisee": "", "taux_reussite_pct": "Réussite (%)"},
+            labels={"nb_inscrits": "Candidats inscrits", "serie": "", "taux_reussite_pct": "Réussite (%)"},
         )
-        st.plotly_chart(fig_ser, use_container_width=True)
+        st.plotly_chart(fig_ser, width="stretch")
 
     with col_f:
         st.subheader("Top 10 formations demandées selon le Bac")
@@ -394,7 +406,7 @@ elif page == "2. Voies, Séries & Accès au Supérieur":
             .sort_values(bac_choice, ascending=False)
             .head(10)
         )
-        st.dataframe(top_form, use_container_width=True, hide_index=True)
+        st.dataframe(top_form, width="stretch", hide_index=True)
 
 
 # ==============================================================================
@@ -420,7 +432,7 @@ elif page == "3. Sélectivité, Tensions & Public/Privé":
                 textinfo="value+percent initial",
             )
         )
-        st.plotly_chart(fig_f, use_container_width=True)
+        st.plotly_chart(fig_f, width="stretch")
 
     with c2:
         st.metric("Admissions Phase Principale", f"{int(admis_pp):,}".replace(",", " "), f"{round(admis_pp * 100 / admis_tot, 2) if admis_tot else 0} % des admis")
@@ -444,14 +456,14 @@ elif page == "3. Sélectivité, Tensions & Public/Privé":
         ]
     )
     with tab1:
-        st.dataframe(df_t.sort_values("ratio_voeux_place", ascending=False)[cols_show].head(15), use_container_width=True, hide_index=True)
+        st.dataframe(df_t.sort_values("ratio_voeux_place", ascending=False)[cols_show].head(15), width="stretch", hide_index=True)
 
     with tab2:
         paradox = df_t[(df_t["ratio_voeux_place"] >= 5.0) & (df_t["taux_remplissage_pct"] < 80.0)].sort_values("ratio_voeux_place", ascending=False)
         st.caption(f"**{len(paradox)} formations-sessions** ont ≥ 5 vœux/place mais un remplissage < 80 %.")
         st.dataframe(
             paradox[["academie", "session", "g_ea_lib_vx", "secteur", "lib_for_voe_ins", "capa_fin", "ratio_voeux_place", "taux_classes_pp_pct", "taux_remplissage_pct"]].head(20),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -459,7 +471,7 @@ elif page == "3. Sélectivité, Tensions & Public/Privé":
         dep_pc = df_t[df_t["admis_total"] >= 20].sort_values("part_admis_pc_pct", ascending=False)
         st.dataframe(
             dep_pc[["academie", "session", "g_ea_lib_vx", "lib_for_voe_ins", "capa_fin", "taux_remplissage_pct", "part_admis_pc_pct"]].head(15),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -488,11 +500,11 @@ elif page == "3. Sélectivité, Tensions & Public/Privé":
             )
             max_v = max(df_pp["pression_public"].max(), df_pp["pression_prive"].max())
             fig_pp.add_shape(type="line", x0=0, y0=0, x1=max_v, y1=max_v, line=dict(dash="dash", color="gray"))
-            st.plotly_chart(fig_pp, use_container_width=True)
+            st.plotly_chart(fig_pp, width="stretch")
         with c2:
             st.dataframe(
                 df_pp[["academie", "lib_for_voe_ins", "capa_fin_public", "pression_public", "remplissage_pct_public", "capa_fin_prive", "pression_prive", "remplissage_pct_prive"]].head(15),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
@@ -518,7 +530,7 @@ elif page == "4. Équité : Genre, Boursiers & Statuts":
             title="Taux de réussite au Bac par voie et sexe (%)",
             labels={"taux_reussite_pct": "Réussite (%)", "voie": "Voie"},
         )
-        st.plotly_chart(fig_gb, use_container_width=True)
+        st.plotly_chart(fig_gb, width="stretch")
 
     with col2:
         g_gp = df_pcs.groupby(["academie", "session"], as_index=False).apply(
@@ -537,7 +549,7 @@ elif page == "4. Équité : Genre, Boursiers & Statuts":
         )
         fig_gp = px.bar(g_gp_m, x="label", y="Part (%)", color="Indicateur", barmode="group", text_auto=True, title="Parcoursup : Filles dans les vœux vs admis")
         fig_gp.update_yaxes(range=[45, 62])
-        st.plotly_chart(fig_gp, use_container_width=True)
+        st.plotly_chart(fig_gp, width="stretch")
 
     st.divider()
     st.subheader("2. Taux de classement en phase principale : Boursiers vs Non-boursiers")
@@ -562,14 +574,14 @@ elif page == "4. Équité : Genre, Boursiers & Statuts":
         }
     )
     fig_brs = px.bar(df_brs_chart, x="Type de bac", y="Taux de classement (%)", color="Statut", barmode="group", text_auto=True)
-    st.plotly_chart(fig_brs, use_container_width=True)
+    st.plotly_chart(fig_brs, width="stretch")
 
     st.divider()
     st.subheader("3. Réussite & Absentéisme selon le statut des candidats au Bac")
     g_stat = df_bac.groupby("statut_candidat", as_index=False)[["nb_inscrits", "nb_presents", "nb_admis_totaux"]].sum()
     g_stat["taux_reussite_pct"] = (g_stat["nb_admis_totaux"] * 100 / g_stat["nb_presents"]).round(2)
     g_stat["taux_absenteisme_pct"] = ((g_stat["nb_inscrits"] - g_stat["nb_presents"]) * 100 / g_stat["nb_inscrits"]).round(2)
-    st.dataframe(g_stat.sort_values("nb_inscrits", ascending=False), use_container_width=True, hide_index=True)
+    st.dataframe(g_stat.sort_values("nb_inscrits", ascending=False), width="stretch", hide_index=True)
 
 
 # ==============================================================================
@@ -603,4 +615,4 @@ elif page == "5. Explorateur CSV & Export":
         mime="text/csv",
     )
 
-    st.dataframe(df_view, use_container_width=True)
+    st.dataframe(df_view, width="stretch")

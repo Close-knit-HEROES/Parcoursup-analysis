@@ -48,21 +48,8 @@ def get_connection():
     )
 
 
-if __name__ == "__main__":
-    conn = get_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT CURRENT_VERSION()")
-        print("Connexion OK, version Snowflake :", cur.fetchone()[0])
-    finally:
-        conn.close()
-
-
 # nom de la variable
-q1_evolution_inscrits =
-
-# requête SQL
-"""
+q1_evolution_inscrits = """
 WITH nb_inscrits AS (
     SELECT
         session,
@@ -91,14 +78,18 @@ FROM comparaison_inscrits
 ORDER BY session;
 """
 
-cur = conn.cursor() # crée un curseur, l'objet qui envoie les requêtes à Snowflake.
-try:
-    cur.execute("USE SCHEMA PCS_DATA.STAGING") # sélectionne le schéma de travail.
 
-    cur.execute(q1_evolution_inscrits) # envoie la requête SQL à Snowflake, qui l'exécute.
-    re_q1_evolution_inscrits = cur.fetch_pandas_all() # récupère le résultat et le stocke dans un DataFrame pandas,
-    # ici re_q1_evolution_inscrits
+if __name__ == "__main__":
+    conn = get_connection()
+    cur = conn.cursor()  # crée un curseur, l'objet qui envoie les requêtes à Snowflake.
+    try:
+        cur.execute("SELECT CURRENT_VERSION()")
+        print("Connexion OK, version Snowflake :", cur.fetchone()[0])
 
-finally:
-    cur.close()
-    conn.close() # Ferme le contexte
+        cur.execute("USE SCHEMA PCS_DATA.STAGING")  # sélectionne le schéma de travail.
+        cur.execute(q1_evolution_inscrits)  # envoie la requête SQL à Snowflake, qui l'exécute.
+        re_q1_evolution_inscrits = cur.fetch_pandas_all()  # récupère le résultat dans un DataFrame pandas.
+        print(re_q1_evolution_inscrits)
+    finally:
+        cur.close()
+        conn.close()  # Ferme le contexte

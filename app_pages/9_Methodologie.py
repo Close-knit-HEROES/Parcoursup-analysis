@@ -346,13 +346,12 @@ des différentes pages du dashboard.
 """)
 
 # Présentation visuelle des couleurs des académies
-st.markdown("""
-<span style="color:#206C75; font-size:30px;">■</span>
-<strong>Lille</strong> — #206C75
-
-<span style="color:#9474B4; font-size:30px;">■</span>
-<strong>Amiens</strong> — #9474B4
-""", unsafe_allow_html=True)
+st.html("""
+<div style="display:flex; flex-direction:column; gap:0.4rem;">
+  <div><span style="color:#206C75; font-size:1.5rem; vertical-align:middle;">■</span> <strong>Lille</strong> — #206C75</div>
+  <div><span style="color:#9474B4; font-size:1.5rem; vertical-align:middle;">■</span> <strong>Amiens</strong> — #9474B4</div>
+</div>
+""")
 
 st.divider()
 

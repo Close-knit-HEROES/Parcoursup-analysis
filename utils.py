@@ -65,14 +65,23 @@ def charger_donnees():
         # Authentification sécurisée grâce au token stocké
         # dans les variables d'environnement.
 
+        sf_account = os.getenv("SNOWFLAKE_ACCOUNT")
+        sf_user = os.getenv("SNOWFLAKE_USER") or os.getenv("user")
+        sf_token = os.getenv("SNOWFLAKE_TOKEN")
+        if not sf_account or not sf_user or not sf_token:
+            raise ValueError(
+                "Variables d'environnement Snowflake manquantes "
+                "(SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_TOKEN)."
+            )
+
         conn = snowflake.connector.connect(
-            account="CQUEADP-IF55848",
-            user="4C6FEF63@GMAIL.COM",
+            account=sf_account,
+            user=sf_user,
             authenticator="PROGRAMMATIC_ACCESS_TOKEN",
-            token=os.environ["SNOWFLAKE_TOKEN"],
-            warehouse="PARCOURSUP",
-            database="PCS_DATA",
-            schema="STAGING",
+            token=sf_token,
+            warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "PARCOURSUP"),
+            database=os.getenv("SNOWFLAKE_DATABASE", "PCS_DATA"),
+            schema=os.getenv("SNOWFLAKE_SCHEMA", "STAGING"),
             enable_server_session_keep_alive_auto_detection=False,
         )
         try:
