@@ -151,8 +151,26 @@ navigation = st.navigation(pages, position="hidden")
 # ==============================================================================
 # 4. BARRE LATÉRALE ET NAVIGATION PERSONNALISÉE
 # ==============================================================================
+# Identité visuelle Close-knit HEROES
+chemin_logo = PROJECT_ROOT / "assets" / "images" / "logo_heroes.png"
 
-st.sidebar.title("🎓 Baccalauréat & Parcoursup")
+if chemin_logo.exists():
+    from PIL import Image
+
+    logo = Image.open(chemin_logo).convert("RGBA")
+
+    fond = Image.new("RGBA", logo.size, "#E4E8ED")
+    fond.alpha_composite(logo)
+
+   # Suppression des marges transparentes du logo
+zone_logo = logo.getbbox()
+
+if zone_logo:
+    fond = fond.crop(zone_logo)
+
+st.sidebar.image(fond.convert("RGB"), width=220)
+
+st.sidebar.title("Baccalauréat & Parcoursup")
 st.sidebar.caption(f"Source : {mode}")
 render_sidebar_user()
 
