@@ -133,6 +133,11 @@ st.caption("""
 Données initiales : 43 217 lignes, 22 colonnes
 et 23 libellés de séries sur le périmètre étudié.
 """)
+st.caption(
+    "La diminution du nombre de lignes résulte "
+    "principalement du filtrage géographique et temporel. "
+    "Elle ne correspond pas à un nombre de lignes erronées."
+)
 
 st.info("""
 L'harmonisation des séries facilite la comparaison entre
