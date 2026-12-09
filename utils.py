@@ -195,4 +195,16 @@ COULEURS_ACADEMIES = {
     "Lille": "#206C75",
     "Amiens": "#9474B4",
 }
+# Association d'une couleur à chaque année
+COULEURS_ANNEES = {
+    "2024": "#454B56",
+    "2025": "#C34E83"
+}
+
+# Association d'une couleur à chaque voie du baccalauréat
+COULEURS_VOIES = {
+    "Général": "#456BA8",
+    "Technologique": "#C58B45",
+    "Professionnel": "#398F83"
+}
 
