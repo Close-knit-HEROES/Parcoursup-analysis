@@ -29,9 +29,45 @@ dotenv_path = find_dotenv()
 if dotenv_path:
     load_dotenv(dotenv_path)
 else:
-    fallback_env = PROJECT_ROOT / "Exploration" / ".env"
-    if fallback_env.exists():
-        load_dotenv(fallback_env)
+    for candidate_env in (
+        PROJECT_ROOT / ".env",
+        PROJECT_ROOT / "Analyse" / ".env",
+        PROJECT_ROOT / "Exploration" / ".env",
+    ):
+        if candidate_env.exists():
+            load_dotenv(candidate_env)
+            break
+
+
+# ==============================================================================
+# CONNEXION SNOWFLAKE (MISE EN CACHE PAR RESSOURCE)
+# ==============================================================================
+@st.cache_resource
+def get_snowflake_connection():
+    """Ouvre et met en cache la connexion Snowflake via token PAT (variables .env)."""
+    account = os.getenv("SNOWFLAKE_ACCOUNT")
+    user = os.getenv("SNOWFLAKE_USER") or os.getenv("user")
+    token = os.getenv("SNOWFLAKE_TOKEN") or os.getenv("SNOWFLAKE_PAT")
+    if not account or not user or not token:
+        return None
+
+    try:
+        import snowflake.connector
+
+        return snowflake.connector.connect(
+            account=account,
+            user=user,
+            authenticator="PROGRAMMATIC_ACCESS_TOKEN",
+            token=token,
+            warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "PARCOURSUP"),
+            database=os.getenv("SNOWFLAKE_DATABASE", "PCS_DATA"),
+            schema=os.getenv("SNOWFLAKE_SCHEMA", "STAGING"),
+            login_timeout=10,
+            network_timeout=15,
+            enable_server_session_keep_alive_auto_detection=False,
+        )
+    except Exception:
+        return None
 
 # ==============================================================================
 # AUTHENTIFICATION
@@ -51,9 +87,10 @@ if not is_authenticated():
     st.stop()
 
 # ==============================================================================
-# 2. CHARGEMENT DES DONNÉES
+# 2. CONNEXION SNOWFLAKE & CHARGEMENT DES DONNÉES
 # ==============================================================================
 
+st.session_state["snowflake_conn"] = get_snowflake_connection()
 df_bac, df_pcs, mode = charger_donnees()
 
 # ==============================================================================

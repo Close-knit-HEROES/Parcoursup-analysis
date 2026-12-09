@@ -12,14 +12,21 @@
 # Création des graphiques interactifs
 # Création du dashboard Streamlit
 
+from decimal import Decimal
 import os
 from pathlib import Path
+import sys
 from dotenv import load_dotenv, find_dotenv
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+ANALYSE_DIR = PROJECT_ROOT / "Analyse"
+if str(ANALYSE_DIR) not in sys.path:
+    sys.path.insert(0, str(ANALYSE_DIR))
 
 # ==============================================================================
 # CHARGEMENT DES VARIABLES D'ENVIRONNEMENT
@@ -40,93 +47,78 @@ else:
     if fallback_env.exists():
         load_dotenv(fallback_env)
 
-# Chemins vers les fichiers CSV
-BAC_CSV_PATH = Path("data/staging/bac_silver.csv")
-PCS_CSV_PATH = Path("data/staging/parcoursup_silver.csv")
+# Chemins vers les fichiers CSV (fallback local si Snowflake est indisponible)
+BAC_CSV_PATH = PROJECT_ROOT / "data" / "staging" / "bac_silver.csv"
+PCS_CSV_PATH = PROJECT_ROOT / "data" / "staging" / "parcoursup_silver.csv"
+
+SQL_BAC = """
+SELECT *
+FROM resultats_bac
+WHERE libelle_academie IN ('Lille', 'Amiens')
+  AND session IN (2024, 2025)
+"""
+
+SQL_PARCOURSUP = """
+SELECT
+    l.*,
+    f.lib_for_voe_ins, f.capa_fin,
+    e.g_ea_lib_vx, e.contrat_etab,
+    eg.voe_tot, eg.voe_tot_f,
+    epp.nb_voe_pp, epp.nb_voe_pp_bg, epp.nb_voe_pp_bt, epp.nb_voe_pp_bp,
+    epp.nb_voe_pp_bg_brs, epp.nb_voe_pp_bt_brs, epp.nb_voe_pp_bp_brs,
+    epc.nb_voe_pc, epc.nb_voe_pc_bg, epc.nb_voe_pc_bt, epc.nb_voe_pc_bp, epc.nb_cla_pc,
+    ce.nb_cla_pp, ce.nb_cla_pp_bg, ce.nb_cla_pp_bt, ce.nb_cla_pp_bp,
+    ce.nb_cla_pp_bg_brs, ce.nb_cla_pp_bt_brs, ce.nb_cla_pp_bp_brs,
+    p.prop_tot_bg, p.prop_tot_bt, p.prop_tot_bp, p.prop_tot_at, p.pct_acc_debutpp,
+    a.acc_pp, a.acc_pc, a.acc_neobac, a.acc_bg, a.acc_bt, a.acc_bp, a.pct_f
+FROM localisation l
+LEFT JOIN formation f ON l.cod_aff_form = f.cod_aff_form AND l.session = f.session
+LEFT JOIN etablissement e ON l.cod_aff_form = e.cod_aff_form AND l.session = e.session
+LEFT JOIN effectif_general eg ON l.cod_aff_form = eg.cod_aff_form AND l.session = eg.session
+LEFT JOIN effectif_phase_principale epp ON l.cod_aff_form = epp.cod_aff_form AND l.session = epp.session
+LEFT JOIN effectif_phase_complementaire epc ON l.cod_aff_form = epc.cod_aff_form AND l.session = epc.session
+LEFT JOIN classement_etablissement ce ON l.cod_aff_form = ce.cod_aff_form AND l.session = ce.session
+LEFT JOIN proposition p ON l.cod_aff_form = p.cod_aff_form AND l.session = p.session
+LEFT JOIN admis a ON l.cod_aff_form = a.cod_aff_form AND l.session = a.session
+WHERE l.acad_mies IN ('Lille', 'Amiens')
+  AND l.session IN (2024, 2025)
+"""
+
+
+def _normaliser_colonnes_snowflake(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    out.columns = [c.lower() for c in out.columns]
+    for col in out.columns:
+        if out[col].dtype == "object":
+            non_null = out[col].dropna()
+            if not non_null.empty and isinstance(non_null.iloc[0], Decimal):
+                out[col] = out[col].astype(float)
+    return out
+
 
 # ==============================================================================
-# FONCTION DE CHARGEMENT DES DONNÉES
+# FONCTION DE CHARGEMENT DES DONNÉES (SNOWFLAKE SQL PRIORITAIRE + FALLBACK CSV)
 # ==============================================================================
 
-# Mise en cache des données pour éviter les chargements répétitifs
-# et améliorer les performances du dashboard.
-# Affichage d'un message pendant le chargement.
-
-@st.cache_data(show_spinner="Chargement des données...")
+@st.cache_data(ttl=3600, show_spinner="Chargement des données (Snowflake SQL)...")
 def charger_donnees():
-    if BAC_CSV_PATH.exists() and PCS_CSV_PATH.exists():
-        df_bac = pd.read_csv(BAC_CSV_PATH, sep=";")
-        df_pcs = pd.read_csv(PCS_CSV_PATH, sep=";")
-        mode = "CSV locaux (data/staging)"
-    else:
-        import snowflake.connector
-        # Connexion à Snowflake pour récupérer les données
-        # lorsque les fichiers CSV locaux sont indisponibles.
-        # Authentification sécurisée grâce au token stocké
-        # dans les variables d'environnement.
+    try:
+        from snowflake_client import SnowflakeClient
 
-        sf_account = os.getenv("SNOWFLAKE_ACCOUNT")
-        sf_user = os.getenv("SNOWFLAKE_USER") or os.getenv("user")
-        sf_token = os.getenv("SNOWFLAKE_TOKEN")
-        if not sf_account or not sf_user or not sf_token:
-            raise ValueError(
-                "Variables d'environnement Snowflake manquantes "
-                "(SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_TOKEN)."
-            )
-
-        conn = snowflake.connector.connect(
-            account=sf_account,
-            user=sf_user,
-            authenticator="PROGRAMMATIC_ACCESS_TOKEN",
-            token=sf_token,
-            warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "PARCOURSUP"),
-            database=os.getenv("SNOWFLAKE_DATABASE", "PCS_DATA"),
-            schema=os.getenv("SNOWFLAKE_SCHEMA", "STAGING"),
-            enable_server_session_keep_alive_auto_detection=False,
-        )
+        client = SnowflakeClient()
         try:
-            cur = conn.cursor()
-            cur.execute("USE SCHEMA PCS_DATA.STAGING")
-            cur.execute("SELECT * FROM resultats_bac")
-            df_bac = cur.fetch_pandas_all()
-            df_bac.columns = [c.lower() for c in df_bac.columns]
-
-             # Récupération des données Parcoursup
-            # Regroupement des informations des différentes tables
-            # à partir de la table principale localisation.
-            # Utilisation de LEFT JOIN pour conserver toutes les formations.
-            # Jointures sur le code de formation et l'année de session.
-            cur.execute(
-                """
-                SELECT
-                    l.*,
-                    f.lib_for_voe_ins, f.capa_fin,
-                    e.g_ea_lib_vx, e.contrat_etab,
-                    eg.voe_tot, eg.voe_tot_f,
-                    epp.nb_voe_pp, epp.nb_voe_pp_bg, epp.nb_voe_pp_bt, epp.nb_voe_pp_bp,
-                    epp.nb_voe_pp_bg_brs, epp.nb_voe_pp_bt_brs, epp.nb_voe_pp_bp_brs,
-                    epc.nb_voe_pc, epc.nb_voe_pc_bg, epc.nb_voe_pc_bt, epc.nb_voe_pc_bp, epc.nb_cla_pc,
-                    ce.nb_cla_pp, ce.nb_cla_pp_bg, ce.nb_cla_pp_bt, ce.nb_cla_pp_bp,
-                    ce.nb_cla_pp_bg_brs, ce.nb_cla_pp_bt_brs, ce.nb_cla_pp_bp_brs,
-                    p.prop_tot_bg, p.prop_tot_bt, p.prop_tot_bp, p.prop_tot_at, p.pct_acc_debutpp,
-                    a.acc_pp, a.acc_pc, a.acc_neobac, a.acc_bg, a.acc_bt, a.acc_bp, a.pct_f
-                FROM localisation l
-                LEFT JOIN formation f ON l.cod_aff_form = f.cod_aff_form AND l.session = f.session
-                LEFT JOIN etablissement e ON l.cod_aff_form = e.cod_aff_form AND l.session = e.session
-                LEFT JOIN effectif_general eg ON l.cod_aff_form = eg.cod_aff_form AND l.session = eg.session
-                LEFT JOIN effectif_phase_principale epp ON l.cod_aff_form = epp.cod_aff_form AND l.session = epp.session
-                LEFT JOIN effectif_phase_complementaire epc ON l.cod_aff_form = epc.cod_aff_form AND l.session = epc.session
-                LEFT JOIN classement_etablissement ce ON l.cod_aff_form = ce.cod_aff_form AND l.session = ce.session
-                LEFT JOIN proposition p ON l.cod_aff_form = p.cod_aff_form AND l.session = p.session
-                LEFT JOIN admis a ON l.cod_aff_form = a.cod_aff_form AND l.session = a.session
-                """
-            )
-            df_pcs = cur.fetch_pandas_all()
-            df_pcs.columns = [c.lower() for c in df_pcs.columns]
-            mode = "Snowflake (PCS_DATA.STAGING)"
+            df_bac = _normaliser_colonnes_snowflake(client.query(SQL_BAC))
+            df_pcs = _normaliser_colonnes_snowflake(client.query(SQL_PARCOURSUP))
         finally:
-            cur.close()
-            conn.close()
+            client.close()
+        mode = "Snowflake SQL (PCS_DATA.STAGING — cache 1 h)"
+    except Exception:
+        if BAC_CSV_PATH.exists() and PCS_CSV_PATH.exists():
+            df_bac = pd.read_csv(BAC_CSV_PATH, sep=";")
+            df_pcs = pd.read_csv(PCS_CSV_PATH, sep=";")
+            mode = "CSV locaux (fallback data/staging)"
+        else:
+            raise
 
     # Standardisation commune (issue de votre code initial)
     df_bac["source"] = "Bac"
