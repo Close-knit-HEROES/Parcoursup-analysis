@@ -26,12 +26,24 @@ class UtilsDataTests(unittest.TestCase):
         cls.df_bac, cls.df_pcs, cls.mode = utils.charger_donnees()
 
     def test_charger_donnees_local_silver(self) -> None:
-        self.assertIn("CSV locaux", self.mode)
+        self.assertTrue(
+            "Snowflake SQL" in self.mode or "CSV locaux" in self.mode,
+            f"Mode inattendu : {self.mode}",
+        )
         self.assertGreater(len(self.df_bac), 0)
         self.assertGreater(len(self.df_pcs), 0)
         self.assertIn("academie", self.df_bac.columns)
         for col in ("academie", "admis_total", "propositions_totales", "secteur"):
             self.assertIn(col, self.df_pcs.columns)
+
+    def test_charger_donnees_fallback_csv_si_snowflake_indisponible(self) -> None:
+        utils.charger_donnees.clear()
+        with patch("snowflake_client.SnowflakeClient", side_effect=FileNotFoundError("no .env")):
+            df_bac, df_pcs, mode = utils.charger_donnees()
+        utils.charger_donnees.clear()
+        self.assertIn("CSV locaux", mode)
+        self.assertGreater(len(df_bac), 0)
+        self.assertGreater(len(df_pcs), 0)
 
     def test_appliquer_filtres_annee_et_academie(self) -> None:
         bac_2025_lille = utils.appliquer_filtres(self.df_bac, 2025, "Lille")

@@ -237,7 +237,8 @@ fig_diplomes.update_xaxes(type="category")
 # Espacement entre les barres
 fig_diplomes.update_layout(
     bargap=0.35,
-    bargroupgap=0.15
+    bargroupgap=0.15,
+    barcornerradius=6
 )
 
 # Affichage du graphique dans Streamlit
@@ -280,7 +281,8 @@ fig_tension.update_xaxes(type="category")
 
 fig_tension.update_layout(
     bargap=0.35,
-    bargroupgap=0.15
+    bargroupgap=0.15,
+    barcornerradius=6
 )
 
 # Affichage du graphique
@@ -340,7 +342,8 @@ fig_reussite.update_yaxes(
 
 fig_reussite.update_layout(
     bargap=0.35,
-    bargroupgap=0.15
+    bargroupgap=0.15,
+    barcornerradius=6
 )
 
 # Affichage du graphique
@@ -381,7 +384,8 @@ fig_admissions.update_xaxes(type="category")
 
 fig_admissions.update_layout(
     bargap=0.35,
-    bargroupgap=0.15
+    bargroupgap=0.15,
+    barcornerradius=6
 )
 
 # Affichage dans la quatrième colonne
