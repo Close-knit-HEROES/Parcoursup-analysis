@@ -9,7 +9,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import numpy as np
 # Importation des couleurs communes
-from utils import COULEURS_ACADEMIES
+from utils import COULEURS_ACADEMIES, COULEURS_ANNEES, COULEURS_VOIES
 
 # ==============================================================================
 # RÉCUPÉRATION DES DONNÉES ET DES FILTRES
@@ -19,20 +19,6 @@ df_bac = st.session_state["df_bac_filtre"].copy()
 
 annee = st.session_state["annee"]
 academie = st.session_state["academie"]
-
-# ==============================================================================
-# CHARTE GRAPHIQUE - PIGEON IRISÉ
-# ==============================================================================
-
-COULEURS_ANNEES = {
-    "2024": "#454B56",
-    "2025": "#C34E83"
-}
-COULEURS_VOIES = {
-    "Générale": "#206C75",
-    "Technologique": "#9474B4",
-    "Professionnelle": "#398F83"
-}
 
 # ==============================================================================
 # PRÉSENTATION DE LA PAGE
@@ -129,6 +115,12 @@ fig_evolution.update_layout(
     barcornerradius=6
 )
 st.plotly_chart(fig_evolution)
+st.markdown(
+    f"Sur le périmètre sélectionné, "
+    f"{nb_inscrits:,} candidats sont inscrits au baccalauréat "
+    f"et {nb_admis:,} obtiennent leur diplôme."
+    .replace(",", " ")
+)
 # ==============================================================================
 # GRAPHIQUE 2 - TAUX DE RÉUSSITE PAR ACADÉMIE
 # ==============================================================================
@@ -145,4 +137,187 @@ df_reussite_academie["taux_reussite"] = (
     * 100
 ).round(2)
 
-st.write(df_reussite_academie)
+fig_reussite_academie = px.bar(
+df_reussite_academie,
+x="session",
+y='taux_reussite',
+color="academie",
+barmode="group",
+color_discrete_map=COULEURS_ACADEMIES,
+text="taux_reussite",
+labels= {"session":"Année",
+        "taux_reussite":"Taux de réussite (%)",
+        "academie":"Académie"
+         }
+)
+# Affichage du graphique dans Streamlit
+fig_reussite_academie.update_layout(
+    bargap=0.35,
+    bargroupgap=0.15,
+    barcornerradius=6,
+    yaxis_range=[0,100]
+)
+fig_reussite_academie.update_traces(
+    texttemplate="%{text:.2f} %",
+    textposition = "outside"
+    )
+st.plotly_chart(fig_reussite_academie)
+if not df_reussite_academie.dropna(subset=["taux_reussite"]).empty:
+    meilleur_resultat = (
+        df_reussite_academie
+        .dropna(subset=["taux_reussite"])
+        .sort_values("taux_reussite", ascending=False)
+        .iloc[0]
+    )
+
+    st.markdown(
+        f"Sur le périmètre sélectionné, le taux de réussite "
+        f"le plus élevé est observé dans l'académie de "
+        f"**{meilleur_resultat['academie']}**, en "
+        f"{meilleur_resultat['session']}, avec "
+        f"**{meilleur_resultat['taux_reussite']:.2f} %**."
+    )
+
+# ==============================================================================
+# GRAPHIQUE 3 - TAUX DE RÉUSSITE PAR VOIE
+# ==============================================================================
+
+st.divider()
+st.subheader("Taux de réussite par voie")
+df_reussite_par_voie = df_bac.groupby(["session", "voie"])[
+    ["nb_presents", "nb_admis_totaux"]
+].sum().reset_index()
+
+df_reussite_par_voie["taux_reussite"] = (
+    df_reussite_par_voie["nb_admis_totaux"]
+    / df_reussite_par_voie["nb_presents"].replace(0, np.nan)
+    * 100
+).round(2) 
+
+# Conversion des années en chaînes de caractères
+df_reussite_par_voie["session"] = df_reussite_par_voie["session"].astype(str)
+
+# Création du graphique
+fig_reussite_par_voie = px.bar(
+    df_reussite_par_voie,
+    x="taux_reussite",
+    y="voie",
+    orientation="h",
+    color="session",
+    barmode="group",
+    color_discrete_map=COULEURS_ANNEES,
+    text="taux_reussite",
+    labels={
+        "session": "Année",
+        "taux_reussite": "Taux de réussite (%)",
+        "voie": "Voie du baccalauréat"
+    }
+)
+# Affichage du graphique dans Streamlit
+fig_reussite_par_voie.update_layout(
+    bargap=0.35,
+    bargroupgap=0.15,
+    barcornerradius=6,
+    xaxis_range=[0,100]
+)
+fig_reussite_par_voie.update_traces(
+    texttemplate="%{text:.2f} %",
+    textposition = "inside"
+    )
+st.plotly_chart(fig_reussite_par_voie)
+if not df_reussite_par_voie.dropna(subset=["taux_reussite"]).empty:
+    meilleure_voie = (
+        df_reussite_par_voie
+        .dropna(subset=["taux_reussite"])
+        .sort_values("taux_reussite", ascending=False)
+        .iloc[0]
+    )
+
+    st.markdown(
+        f"Sur le périmètre sélectionné, la voie "
+        f"**{meilleure_voie['voie'].lower()}** présente "
+        f"le taux de réussite le plus élevé, avec "
+        f"**{meilleure_voie['taux_reussite']:.2f} %** "
+        f"en {meilleure_voie['session']}."
+    )
+# ==============================================================================
+# GRAPHIQUE 4 - RÉPARTITION DES DIPLÔMÉS PAR VOIE
+# ==============================================================================
+
+st.divider()
+st.subheader("Répartition des diplômés par voie")
+df_repartition_diplomes = df_bac.groupby(["voie","session"])[
+    ["nb_admis_totaux"]
+].sum().reset_index()
+
+df_repartition_diplomes["total_diplomes"] = (
+    df_repartition_diplomes.groupby("session")["nb_admis_totaux"].transform("sum")
+)
+df_repartition_diplomes["part_diplomes"] = (
+    df_repartition_diplomes["nb_admis_totaux"]
+    / df_repartition_diplomes["total_diplomes"].replace(0, np.nan)
+    * 100
+).round(2)
+
+# Conversion des années en chaînes de caractères
+df_repartition_diplomes["session"] = (
+    df_repartition_diplomes["session"].astype(str)
+)
+
+# Création du graphique
+fig_repartition_diplomes = px.bar(
+    df_repartition_diplomes,
+    x="session",
+    y="part_diplomes",
+    orientation="v",
+    color="voie",
+    barmode="stack",
+    color_discrete_map=COULEURS_VOIES,
+    text="part_diplomes",
+    labels={
+        "session": "Année",
+        "part_diplomes": "Part des diplômés (%)",
+        "voie": "Voie du baccalauréat"
+    }
+)
+
+# Personnalisation du graphique
+fig_repartition_diplomes.update_layout(
+    bargap=0.45,
+    barcornerradius=6,
+    yaxis_range=[0, 100]
+)
+
+# Affichage des pourcentages
+fig_repartition_diplomes.update_traces(
+    texttemplate="%{text:.2f} %",
+    textposition="inside"
+)
+
+# Affichage du graphique dans Streamlit
+st.plotly_chart(fig_repartition_diplomes)
+if not df_repartition_diplomes.dropna(subset=["part_diplomes"]).empty:
+    voie_majoritaire = (
+        df_repartition_diplomes
+        .dropna(subset=["part_diplomes"])
+        .sort_values("part_diplomes", ascending=False)
+        .iloc[0]
+    )
+
+    st.markdown(
+        f"La part de diplômés la plus élevée sur le périmètre "
+        f"sélectionné concerne la voie "
+        f"**{voie_majoritaire['voie'].lower()}**, avec "
+        f"**{voie_majoritaire['part_diplomes']:.2f} %** "
+        f"en {voie_majoritaire['session']}."
+    )
+    st.divider()
+
+st.caption(
+    "Le taux de réussite est calculé en rapportant le nombre "
+    "de diplômés au nombre de candidats présents. "
+    "La répartition des diplômés est calculée par année "
+    "sur le périmètre sélectionné. "
+    "Les résultats présentés sont descriptifs et ne permettent "
+    "pas d'établir de relation de causalité."
+)
