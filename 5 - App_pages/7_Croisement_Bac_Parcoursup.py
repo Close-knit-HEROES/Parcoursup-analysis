@@ -63,7 +63,7 @@ def _appliquer_charte_plotly(fig, is_pct: bool = False):
         title_yanchor="top",
         title_pad=dict(b=20),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor=BLANC,
+        plot_bgcolor="rgba(0,0,0,0)",
         separators=", ",
         bargap=0.35,
         bargroupgap=0.15,

@@ -254,9 +254,14 @@ fig_reussite_academie.update_layout(
 )
 taux_valides = df_reussite_academie["taux_reussite"].dropna()
 if not taux_valides.empty:
-    y_min_bac = max(0.0, float(np.floor((taux_valides.min() - 4) / 5) * 5))
-    y_max_bac = min(100.0, float(np.ceil((taux_valides.max() + 2) / 5) * 5))
-    fig_reussite_academie.update_yaxes(range=[y_min_bac, y_max_bac], ticksuffix=" %")
+    min_tb = float(taux_valides.min())
+    max_tb = float(taux_valides.max())
+    if min_tb >= 88 and max_tb <= 91.5:
+        fig_reussite_academie.update_yaxes(range=[88, 91.5], ticksuffix=" %")
+    else:
+        y_min_bac = max(0.0, float(np.floor((min_tb - 4) / 5) * 5))
+        y_max_bac = min(100.0, float(np.ceil((max_tb + 2) / 5) * 5))
+        fig_reussite_academie.update_yaxes(range=[y_min_bac, y_max_bac], ticksuffix=" %")
 else:
     fig_reussite_academie.update_yaxes(range=[0, 100], ticksuffix=" %")
 
@@ -328,13 +333,28 @@ fig_reussite_par_voie.update_layout(
     bargap=0.35,
     bargroupgap=0.15,
     barcornerradius=6,
-    xaxis_range=[0,100]
+    separators=", ",
 )
+voies_vals = df_reussite_par_voie["taux_reussite"].dropna()
+if not voies_vals.empty:
+    min_v = float(voies_vals.min())
+    max_v = float(voies_vals.max())
+    if min_v >= 81 and max_v <= 97.5:
+        fig_reussite_par_voie.update_xaxes(range=[81, 97.5], ticksuffix=" %")
+    else:
+        fig_reussite_par_voie.update_xaxes(
+            range=[max(0.0, min_v - 2.0), min(100.0, max_v + 2.0)],
+            ticksuffix=" %",
+        )
+else:
+    fig_reussite_par_voie.update_xaxes(range=[0, 100], ticksuffix=" %")
+
 fig_reussite_par_voie.update_traces(
     texttemplate="%{text:.2f} %",
-    textposition = "inside"
-    )
+    textposition="outside"
+)
 st.plotly_chart(fig_reussite_par_voie)
+st.caption("Échelle horizontale zoomée pour mieux visualiser les écarts entre voies et sessions.")
 if not df_reussite_par_voie.dropna(subset=["taux_reussite"]).empty:
     meilleure_voie = (
         df_reussite_par_voie
