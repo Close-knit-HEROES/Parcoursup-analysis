@@ -59,6 +59,9 @@ def _appliquer_charte_plotly(fig, is_pct: bool = False):
     fig.update_layout(
         font=dict(family="Arial, sans-serif", color=GRIS_FONCE, size=13),
         title_font=dict(family="Arial, sans-serif", color=GRIS_ARDOISE, size=16),
+        title_y=0.96,
+        title_yanchor="top",
+        title_pad=dict(b=20),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor=BLANC,
         separators=", ",
@@ -68,12 +71,12 @@ def _appliquer_charte_plotly(fig, is_pct: bool = False):
         legend=dict(
             orientation="h",
             yanchor="bottom",
-            y=1.02,
+            y=1.03,
             xanchor="right",
             x=1,
             font=dict(color=GRIS_FONCE),
         ),
-        margin=dict(t=70, b=40, l=40, r=20),
+        margin=dict(t=105, b=40, l=40, r=20),
     )
     fig.update_xaxes(type="category", showgrid=False, linecolor=GRIS_PERLE, tickfont=dict(color=GRIS_FONCE))
     yaxis_kwargs = dict(gridcolor=GRIS_PERLE, zerolinecolor=GRIS_PLUME, tickfont=dict(color=GRIS_FONCE))
@@ -810,16 +813,16 @@ k1, k2, k3, k4 = st.columns(4)
 with k1:
     carte_kpi(
         "Bacheliers admis",
-        _fmt_int(nb_bacheliers),
+        f"{_fmt_int(nb_bacheliers)} Réussite : {_fmt_pct(taux_reussite_bac)}",
         "🎓",
-        "#EDE8F2"
+        "#EDE8F2",
     )
 
 with k2:
     carte_kpi(
         "Places disponibles",
         _fmt_int(capa_totale),
-        "🏛️",
+        "🏛️", 
         "#E4ECE9"
     )
 

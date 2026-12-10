@@ -212,7 +212,8 @@ fig_capacite = px.bar(
 )
 
 fig_capacite.update_layout(
-    bargap=0.45,
+    bargap=0.35,
+    bargroupgap=0.15,
     barcornerradius=6,
     showlegend=False,
     separators=", ",
