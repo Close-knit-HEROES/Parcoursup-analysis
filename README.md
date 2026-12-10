@@ -1,65 +1,310 @@
 # Observatoire Baccalauréat & Parcoursup — Hauts-de-France (2024–2025)
 
-Projet d'analyse de données réalisé par **Close-knit HEROES** pour l'étude des résultats du baccalauréat et des vœux/admissions Parcoursup sur les académies de **Lille** et **Amiens** (sessions **2024** et **2025**).
+Projet d'analyse de données et d'application interactive réalisé par l'équipe **Close-knit HEROES** (**Diakemba, Émilie, Hélène et Loïc**).
+
+Il étudie les **résultats du baccalauréat** et l'**accès à l'enseignement supérieur via Parcoursup** dans les académies de **Lille** et d'**Amiens** pour les sessions **2024** et **2025**, afin d'objectiver les tensions offre/demande, comparer les territoires, analyser les disparités selon les profils de candidats et dégager des axes d'amélioration.
+
+---
+
+## Sommaire
+
+- [Périmètre de l'étude](#périmètre-de-létude)
+- [Stack technique](#stack-technique)
+- [Architecture du dépôt](#architecture-du-dépôt)
+- [Pipeline de données & modélisation](#pipeline-de-données--modélisation)
+- [Application Streamlit multipage](#application-streamlit-multipage)
+- [Indicateurs clés & charte graphique](#indicateurs-clés--charte-graphique)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Lancement](#lancement)
+- [Tests & Intégration Continue (CI)](#tests--intégration-continue-ci)
+- [Documentation détaillée](#documentation-détaillée)
+- [Limites méthodologiques](#limites-méthodologiques)
+- [Sécurité](#sécurité)
+
+---
+
+## Périmètre de l'étude
+
+| Critère | Périmètre retenu |
+|---|---|
+| **Période** | Sessions **2024** et **2025** |
+| **Région** | **Hauts-de-France** |
+| **Académies** | **Lille** et **Amiens** |
+| **Voies du Baccalauréat** | Générale, Technologique et Professionnelle |
+| **Sources Open Data** | Résultats du Baccalauréat par académie & Données Parcoursup 2024/2025 |
+
+---
+
+## Stack technique
+
+- **Langage & Data Science** : Python 3.12+ (testé jusqu'à Python 3.14), `pandas`, `numpy`, `scipy`, `statsmodels`, `pyarrow`
+- **Visualisation & Web App** : `streamlit` (`st.navigation`, `AppTest`), `plotly`, `matplotlib`, `altair`
+- **Base de données & Cloud** : **Snowflake** (`snowflake-connector-python`, authentification PAT, cache Parquet local d'1 h) ; modélisation relationnelle initiale sous **PostgreSQL / DBeaver**
+- **Sécurité & Authentification** : `argon2-cffi` (hachage Argon2id + liste blanche `allowed_users`), `python-dotenv`
+- **Qualité & CI** : `unittest`, `streamlit.testing.v1.AppTest`, GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)), Git LFS
+
+---
 
 ## Architecture du dépôt
 
-- [app.py](app.py) : point d'entrée de l'application Streamlit multipage (navigation, filtres globaux, export CSV et contrôle d'authentification).
-- [auth.py](auth.py) : module d'authentification locale (Argon2id + liste blanche `allowed_users` dans `.streamlit/secrets.toml`) et utilitaire CLI `--hash`.
-- [utils.py](utils.py) : chargement des données (`data/staging/*.csv` ou repli Snowflake), filtrage global et palette « Pigeon irisé ».
-- `app_pages/` : pages de l'application multipage (`1_Vue_ensemble.py` à `9_Methodologie.py`).
-- `Analyse/` : scripts d'exploration SQL/Python, client Snowflake ([snowflake_client.py](Analyse/snowflake_client.py)), contrôles qualité ([verification_qualite.sql](Analyse/verification_qualite.sql)) et prototype autonome ([Apercu_streamlit.py](Analyse/Apercu_streamlit.py)).
-- `Nettoyage/` et `Exploration/` : notebooks de préparation, nettoyage et import en base.
-- `data/` : jeux de données bruts (`data/raw/`) et nettoyés (`data/staging/`), ainsi que le DDL SQL ([creation_tables.sql](data/creation_tables.sql)).
-- `doc/` : documentation méthodologique, dictionnaires de données, choix KPI et charte graphique (« Pigeon irisé »).
-- `tests/` : tests unitaires et tests UI Streamlit (`AppTest`).
+```text
+Parcoursup-analysis/
+├── app.py                            # Point d'entrée de l'application Streamlit multipage
+├── auth.py                           # Authentification locale (Argon2id, liste blanche, CLI --hash)
+├── utils.py                          # Chargement Snowflake/CSV, filtres globaux, palette « Pigeon irisé »
+├── requirements.txt                  # Dépendances Python épinglées
+├── .streamlit/
+│   ├── config.toml                   # Thème Streamlit « Pigeon irisé »
+│   └── secrets.toml.example          # Modèle de configuration des comptes autorisés
+├── .github/workflows/
+│   └── ci.yml                        # Pipeline CI (syntaxe, garde-fou pages/, tests)
+├── 1 - Data's/
+│   ├── creation_tables.sql           # DDL relationnel (11 tables Parcoursup + 1 table Bac)
+│   ├── raw/                          # Jeux de données bruts (CSV)
+│   └── staging/                      # Jeux de données nettoyés / Silver (CSV)
+├── 2 - Nettoyage/                    # Notebooks ETL de préparation et d'import en base
+│   ├── nettoyage_baccalaureat.ipynb
+│   ├── preparation_import_baccalaureat.ipynb
+│   ├── parcoursup_2024.ipynb
+│   ├── parcoursup_2025.ipynb
+│   └── import_db.ipynb
+├── 3 - Exploration/                  # Exploration initiale des données brutes et Silver
+│   ├── exploration_baccalaureat.ipynb
+│   └── exploration_parcoursup_silver.py
+├── 4 - Analyse/                      # Scripts analytiques SQL/Python, client Snowflake & prototype
+│   ├── snowflake_client.py           # Client Snowflake (PAT + cache Parquet 1 h)
+│   ├── verification_qualite.sql      # Requêtes SQL de contrôle qualité
+│   ├── PCS_BAC.py                    # Prototype analytique Streamlit autonome Bac / Parcoursup
+│   ├── 1_BAC.py … 6_PCS_BAC.py       # Scripts thématiques d'analyse par axe métier
+│   ├── graphiques_nettoyage_*.py     # Visualisations avant/après nettoyage
+│   └── affichage.py                  # Mise en forme console des DataFrames
+├── 5 - App_pages/                    # 9 pages de l'application Streamlit
+│   ├── 1_Vue_ensemble.py
+│   ├── 2_Baccalaureat.py
+│   ├── 3_Offre_et_demande.py
+│   ├── 4_Comparaison_academies.py
+│   ├── 5_Processus_admission.py
+│   ├── 6_Profils_et_disparites.py
+│   ├── 7_Croisement_Bac_Parcoursup.py
+│   ├── 8_Exploration.py
+│   └── 9_Methodologie.py
+├── 6 - Images/                       # Logo Close-knit HEROES et bannière d'accueil
+├── 7 - Tests/                        # Tests unitaires et tests UI Streamlit (AppTest)
+│   ├── test_auth.py
+│   └── test_utils.py
+├── 8 - Doc/                          # Documentation méthodologique, dictionnaires et charte
+└── 9 - Présentation/                 # Supports de présentation et de soutenance
+```
+
+---
+
+## Pipeline de données & modélisation
+
+### 1. Nettoyage et préparation (`2 - Nettoyage/`)
+
+Les données brutes (`1 - Data's/raw/`) sont nettoyées avec Python et `pandas` avant leur mise en couche Silver (`1 - Data's/staging/`) :
+
+- **Baccalauréat** (`1 - Data's/staging/bac_silver.csv`) : filtrage sur 2024–2025 et Lille/Amiens, normalisation des colonnes, harmonisation des séries et contrôle de cohérence des effectifs (**43 217 → 1 286 lignes**, **22 → 11 colonnes**, **23 → 11 libellés de séries**).
+- **Parcoursup** (`1 - Data's/staging/parcoursup_2024_silver.csv`, `parcoursup_2025_silver.csv`, consolidés dans `parcoursup_silver.csv`) : nettoyage séparé par session, sélection des variables utiles, corrections géographiques et traitement des valeurs manquantes (taux de valeurs manquantes ramené de **9,06 %** en 2024 et **9,52 %** en 2025 à **0,00 %** sur les tables finales).
+
+### 2. Modèle relationnel (`1 - Data's/creation_tables.sql`)
+
+La base de données comprend **12 tables** :
+
+- **11 tables Parcoursup** reliées par la clé primaire composite `(cod_aff_form, session)` :
+  `localisation`, `etablissement`, `formation`, `effectif_general`, `effectif_phase_principale`, `effectif_phase_complementaire`, `classement_etablissement`, `proposition`, `admis`, `pourcentage_admis`, `acces`.
+- **1 table indépendante** pour le baccalauréat : `resultats_bac` (les deux sources ne partagent pas d'identifiant individuel ; le croisement s'effectue donc à un niveau agrégé).
+
+### 3. Accès hybride Snowflake + repli local (`utils.py` & `4 - Analyse/snowflake_client.py`)
+
+Au chargement de l'application :
+1. **Priorité Snowflake SQL** : interrogation de `PCS_DATA.STAGING` via `SnowflakeClient` (authentification `PROGRAMMATIC_ACCESS_TOKEN` + mise en cache locale Parquet de 1 heure dans `.cache_snowflake/` et cache Streamlit `@st.cache_data(ttl=3600)`).
+2. **Repli automatique local** : si Snowflake n'est pas configuré ou indisponible, chargement transparent des fichiers Silver `1 - Data's/staging/bac_silver.csv` et `1 - Data's/staging/parcoursup_silver.csv`.
+
+Les contrôles d'intégrité SQL (doublons, clés de jointure, cohérence des effectifs et valeurs atypiques) sont regroupés dans [4 - Analyse/verification_qualite.sql](4%20-%20Analyse/verification_qualite.sql).
+
+---
+
+## Application Streamlit multipage
+
+Point d'entrée : [app.py](app.py).
+
+### Fonctionnalités transverses
+
+- **Accès protégé** : écran de connexion obligatoire avec vérification Argon2id et liste blanche ([auth.py](auth.py)).
+- **Filtres globaux** dans la barre latérale : sélection de l'**Année** (`Toutes les années`, `2024`, `2025`) et de l'**Académie** (`Toutes les académies`, `Lille`, `Amiens`), partagée entre toutes les pages via `st.session_state`.
+- **Export CSV** : téléchargement direct du jeu de données filtré (`Baccalauréat` ou `Parcoursup`) au format CSV (`;`, encodage `utf-8-sig`).
+
+### Pages disponibles (`5 - App_pages/`)
+
+| # | Page | Fichier | Contenu principal |
+|---:|---|---|---|
+| 1 | 🏠 Vue d'ensemble | [1_Vue_ensemble.py](5%20-%20App_pages/1_Vue_ensemble.py) | Synthèse des KPI globaux Bac & Parcoursup et évolutions 2024–2025 |
+| 2 | 🎓 Baccalauréat | [2_Baccalaureat.py](5%20-%20App_pages/2_Baccalaureat.py) | Inscrits, présents, réussite, absentéisme, répartition par voie et série |
+| 3 | 📊 Offre et demande | [3_Offre_et_demande.py](5%20-%20App_pages/3_Offre_et_demande.py) | Capacités d'accueil, volume de vœux, tension par formation et secteur |
+| 4 | 📍 Comparaison des académies | [4_Comparaison_academies.py](5%20-%20App_pages/4_Comparaison_academies.py) | Comparaison directe Lille vs Amiens (hors filtre académique) |
+| 5 | 📈 Processus d'admission | [5_Processus_admission.py](5%20-%20App_pages/5_Processus_admission.py) | Phase principale vs phase complémentaire, classement et rythme des propositions |
+| 6 | 👥 Profils et disparités | [6_Profils_et_disparites.py](5%20-%20App_pages/6_Profils_et_disparites.py) | Écarts selon la voie du Bac, le genre (Filles/Garçons) et le statut de boursier |
+| 7 | 🔗 Croisement Bac / Parcoursup | [7_Croisement_Bac_Parcoursup.py](5%20-%20App_pages/7_Croisement_Bac_Parcoursup.py) | Mise en regard agrégée diplômés du Bac vs admis Parcoursup par voie et académie |
+| 8 | 🔍 Exploration des données | [8_Exploration.py](5%20-%20App_pages/8_Exploration.py) | Consultation interactive tabulaire des jeux de données filtrés |
+| 9 | 📚 Méthodologie et limites | [9_Methodologie.py](5%20-%20App_pages/9_Methodologie.py) | Sources, nettoyage, formules d'indicateurs et limites d'interprétation |
+
+Un prototype analytique autonome est également disponible dans [4 - Analyse/PCS_BAC.py](4%20-%20Analyse/PCS_BAC.py).
+
+---
+
+## Indicateurs clés & charte graphique
+
+### Principaux KPI calculés
+
+Les taux globaux sont calculés à partir des **sommes d'effectifs** (et non par moyenne de pourcentages), en excluant les divisions par zéro :
+
+- **Taux de réussite au Bac** : `admis / présents × 100`
+- **Taux d'absentéisme** : `(inscrits − présents) / inscrits × 100`
+- **Tension Parcoursup** : `nombre de vœux / capacité d'accueil`
+- **Ratio de propositions** : `propositions totales / vœux totaux × 100`
+- **Part phase principale / complémentaire** : `admis de la phase / admis totaux × 100`
+- **Taux de classement (phase principale)** : `candidats classés / candidats en phase principale × 100`
+
+### Charte graphique « Pigeon irisé »
+
+Définie dans [8 - Doc/charte_graphique.md](8%20-%20Doc/charte_graphique.md), [.streamlit/config.toml](.streamlit/config.toml) et [utils.py](utils.py) :
+
+- **Académies** : Lille `#206C75` (bleu irisé) · Amiens `#9474B4` (mauve irisé)
+- **Sessions** : 2024 `#454B56` (gris ardoise) · 2025 `#C34E83` (rose framboise)
+- **Voies du Bac** : Général `#456BA8` · Technologique `#C58B45` · Professionnel `#398F83`
+
+---
 
 ## Installation
 
+### Prérequis
+
+- **Python 3.12+**
+- **Git LFS** (recommandé lors du clonage pour récupérer les fichiers CSV volumineux)
+
+### Windows (PowerShell)
+
 ```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+
+### macOS / Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+---
 
 ## Configuration
 
 ### 1. Authentification Streamlit (obligatoire)
 
-Copiez [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example) vers `.streamlit/secrets.toml` (ce fichier est ignoré par Git), puis générez le hash Argon2id de chaque compte autorisé :
+Copiez [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example) vers `.streamlit/secrets.toml` (fichier ignoré par Git) :
 
 ```powershell
-.venv\Scripts\python.exe auth.py --hash --username loic
+Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml
 ```
 
-Renseignez ensuite `allowed_users` et `[auth.users]` dans `.streamlit/secrets.toml`.
+Pour générer un hash Argon2id pour un utilisateur :
 
-### 2. Connexion Snowflake (optionnelle si les CSV `data/staging/` sont présents)
+```powershell
+.\.venv\Scripts\python.exe auth.py --hash --username loic
+```
 
-Créez un fichier `.env` à la racine (ou dans `Analyse/.env`, ignoré par Git) avec :
+Renseignez ensuite `allowed_users` et `[auth.users]` dans `.streamlit/secrets.toml`. Tout utilisateur absent de `allowed_users` est refusé, même avec un mot de passe valide.
+
+### 2. Connexion Snowflake (optionnelle)
+
+Si les fichiers CSV de `1 - Data's/staging/` sont présents, l'application fonctionne sans Snowflake. Pour activer la lecture SQL directe depuis Snowflake, créez un fichier `.env` à la racine du dépôt (ou dans `4 - Analyse/.env`, ignoré par Git) :
 
 ```dotenv
-SNOWFLAKE_ACCOUNT=...
-SNOWFLAKE_USER=...
-SNOWFLAKE_TOKEN=...
+SNOWFLAKE_ACCOUNT=ORGANISATION-COMPTE
+SNOWFLAKE_USER=votre_utilisateur
+SNOWFLAKE_TOKEN=votre_programmatic_access_token
 SNOWFLAKE_WAREHOUSE=PARCOURSUP
 SNOWFLAKE_DATABASE=PCS_DATA
 SNOWFLAKE_SCHEMA=STAGING
 ```
 
+---
+
 ## Lancement
 
 - **Application multipage principale :**
   ```powershell
-  .venv\Scripts\streamlit.exe run app.py
+  .\.venv\Scripts\streamlit.exe run app.py
   ```
+  *(ou `streamlit run app.py` si l'environnement `.venv` est activé)*
+
 - **Prototype analytique autonome :**
   ```powershell
-  .venv\Scripts\streamlit.exe run Analyse/Apercu_streamlit.py
+  .\.venv\Scripts\streamlit.exe run "4 - Analyse/PCS_BAC.py"
   ```
 
-## Tests
+- **Scripts d'analyse individuels (ex. croisement ou indicateurs Bac/Parcoursup) :**
+  ```powershell
+  .\.venv\Scripts\python.exe "4 - Analyse/1_BAC.py"
+  ```
+
+---
+
+## Tests & Intégration Continue (CI)
+
+### Exécuter la suite de tests en local
 
 ```powershell
-.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s "7 - Tests" -v
 ```
+
+La suite comprend **12 tests** répartis en deux modules :
+- [7 - Tests/test_auth.py](7%20-%20Tests/test_auth.py) : hachage/vérification Argon2id et SHA-256 salé, respect de la liste blanche, échec fermé en l'absence de secrets, et tests UI `AppTest` de connexion/navigation/déconnexion sur `app.py` et `4 - Analyse/PCS_BAC.py`.
+- [7 - Tests/test_utils.py](7%20-%20Tests/test_utils.py) : chargement des données Silver locales, bascule sur le fallback CSV si Snowflake échoue, filtres globaux et cache Parquet de `SnowflakeClient`.
+
+### Workflow GitHub Actions
+
+Sur chaque `push` et `pull_request` vers `dev` et `main`, [.github/workflows/ci.yml](.github/workflows/ci.yml) vérifie :
+1. L'absence du dossier legacy `pages/` (remplacé par `5 - App_pages/` avec `st.navigation`).
+2. La compilation syntaxique (`py_compile`) de l'ensemble des scripts `.py` du dépôt.
+3. L'exécution complète des tests unitaires et `AppTest`.
+
+---
+
+## Documentation détaillée
+
+Toute la documentation métier et technique est centralisée dans `8 - Doc/` :
+
+- [8 - Doc/methodologie.md](8%20-%20Doc/methodologie.md) — Démarche complète, nettoyage, contrôles qualité, formules KPI et limites
+- [8 - Doc/charte_graphique.md](8%20-%20Doc/charte_graphique.md) — Identité visuelle « Pigeon irisé », palette et règles d'accessibilité
+- [8 - Doc/selection_kpi_visualisations.md](8%20-%20Doc/selection_kpi_visualisations.md) — Choix des indicateurs et des visualisations par page
+- [8 - Doc/dictionnaire_baccalaureat.md](8%20-%20Doc/dictionnaire_baccalaureat.md) — Dictionnaire des variables Baccalauréat
+- [8 - Doc/dictionnaire_parcoursup.md](8%20-%20Doc/dictionnaire_parcoursup.md) — Dictionnaire des variables Parcoursup
+- [8 - Doc/journal_nettoyage_baccalaureat.md](8%20-%20Doc/journal_nettoyage_baccalaureat.md) — Journal détaillé du nettoyage Baccalauréat
+- [8 - Doc/doc_suppression_parcoursup.md](8%20-%20Doc/doc_suppression_parcoursup.md) — Justification des colonnes supprimées sur Parcoursup
+- [8 - Doc/preparation_analyse.md](8%20-%20Doc/preparation_analyse.md) — Cadrage et préparation des axes d'analyse
+- [8 - Doc/Organisation_préliminaire.md](8%20-%20Doc/Organisation_préliminaire.md) — Organisation agile, sprints et livrables de l'équipe
+
+---
+
+## Limites méthodologiques
+
+- **Données agrégées** : aucun identifiant individuel ne permet de suivre un candidat entre le Bac et Parcoursup.
+- **Vœux ≠ candidats** : un même candidat formule plusieurs vœux sur Parcoursup.
+- **Interprétation des ratios** : le ratio propositions/vœux et la tension ne mesurent pas une probabilité individuelle d'admission.
+- **Mobilité géographique** : un bachelier d'une académie peut candidater et être admis dans une autre académie.
+- **Corrélation ≠ causalité** : les écarts selon le genre, la bourse ou la voie ne suffisent pas à établir un lien causal.
+- **Horizon temporel** : deux sessions (2024 et 2025) permettent d'observer des évolutions à court terme, non une tendance structurelle.
+
+---
+
+## Sécurité
+
+- Ne jamais committer `.streamlit/secrets.toml` ni `.env` (tous deux listés dans [.gitignore](.gitignore)).
+- Les mots de passe doivent être stockés exclusivement sous forme de hash Argon2id générés via `auth.py --hash`.
+- En cas d'exposition accidentelle d'un token Snowflake (`SNOWFLAKE_TOKEN`), le révoquer et le régénérer immédiatement.
