@@ -341,8 +341,8 @@ ratios_evol = df_evolution["ratio_propositions"].dropna()
 if not ratios_evol.empty:
     min_re = float(ratios_evol.min())
     max_re = float(ratios_evol.max())
-    if min_re >= 38 and max_re <= 42:
-        fig_ratio.update_yaxes(range=[38, 42], ticksuffix=" %")
+    if min_re >= 15 and max_re <= 42:
+        fig_ratio.update_yaxes(range=[15, 42], ticksuffix=" %")
     else:
         fig_ratio.update_yaxes(
             range=[max(0.0, min_re - 2.0), min(100.0, max_re + 2.0)],
