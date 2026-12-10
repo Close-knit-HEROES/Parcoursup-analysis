@@ -137,9 +137,20 @@ def configurer_graphique_ecarts(fig, valeurs):
 # ==============================================================================
 # PRÉSENTATION DE LA PAGE
 # ==============================================================================
+from pathlib import Path
 
-st.title("Profils et disparités d'accès aux formations")
+image_disparites = (
+    Path(__file__).resolve().parents[1]
+     / "assets"
+    / "images"
+   / "disparites.png"
+)
 
+if image_disparites.is_file():
+    st.image(str(image_disparites), use_container_width=True)
+st.title("Des profils différents, les mêmes chances ?")
+
+st.caption("Académies de Lille et d'Amiens · Sessions 2024 et 2025")
 st.markdown("""
 Cette page analyse les différences d'accès aux formations
 sur Parcoursup selon le profil des candidats :
@@ -149,6 +160,45 @@ L'objectif est d'identifier les disparités observées afin
 d'orienter les actions d'accompagnement des candidats,
 sans établir de lien de causalité.
 """)
+col1, col2, col3 = st.columns(3)
+
+def carte_profil(colonne, icone, titre, valeur, couleur):
+    colonne.html(f"""
+        <div style="
+            background-color: {couleur};
+            border: 1px solid #CBD5DB;
+            border-radius: 16px;
+            padding: 22px;
+            min-height: 155px;
+            color: #203E48;
+        ">
+            <div style="font-size: 30px;">{icone}</div>
+            <div style="font-size: 15px; margin-top: 12px;">
+                {titre}
+            </div>
+            <div style="font-size: 23px; font-weight: 700;
+                        margin-top: 12px;">
+                {valeur}
+            </div>
+        </div>
+    """)
+
+carte_profil(
+    col1, "🎓", "Parcours scolaire",
+    "Type de bac", "#EDE8F2"
+)
+
+carte_profil(
+    col2, "👥", "Choix d'orientation",
+    "Filles et garçons", "#E4ECEE"
+)
+
+carte_profil(
+    col3, "⚖️", "Égalité des chances",
+    "Statut de boursier", "#E4ECE9"
+)
+
+st.divider()
 
 
 # ==============================================================================

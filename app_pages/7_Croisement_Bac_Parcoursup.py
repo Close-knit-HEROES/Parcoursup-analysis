@@ -692,10 +692,28 @@ except Exception:
     source_sql = "Fallback CSV locaux (Snowflake indisponible)"
 
 # ==============================================================================
+# ==============================================================================
 # PRÉSENTATION DE LA PAGE & AVERTISSEMENT MÉTHODOLOGIQUE
 # ==============================================================================
 
-st.title("Croisement Baccalauréat / Parcoursup")
+from pathlib import Path
+from html import escape
+
+image_croisement = (
+    Path(__file__).resolve().parents[1]
+    / "assets"
+    / "images"
+    / "croisement.jpg"
+)
+
+if image_croisement.is_file():
+    st.image(str(image_croisement), use_container_width=True)
+
+st.title("Du baccalauréat à l'enseignement supérieur")
+
+st.caption(
+    "Académies de Lille et d'Amiens · Sessions 2024 et 2025"
+)
 
 st.markdown(
     "**Objectif :** mettre en relation les résultats du baccalauréat et l'accès "
@@ -719,29 +737,112 @@ st.caption(
     f"Périmètre actif : **Année = {annee}** | **Académie = {academie}**"
 )
 
+st.divider()
+
 # ==============================================================================
 # INDICATEURS CLÉS DU PÉRIMÈTRE FILTRÉ (ISSUS DE Q3 SQL)
 # ==============================================================================
 
 df_kpi = _filtrer_df_sql(df_q3_sql, annee, academie)
+
 nb_bacheliers = df_kpi["bacheliers_admis"].sum()
 nb_presents = df_kpi["bac_presents"].sum()
 taux_reussite_bac = _safe_pct(nb_bacheliers, nb_presents)
 capa_totale = df_kpi["capacite_pcs"].sum()
 admis_neobac = df_kpi["admis_neobac"].sum()
-ratio_capa_bac = (capa_totale / nb_bacheliers) if nb_bacheliers > 0 else np.nan
 
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Bacheliers admis", _fmt_int(nb_bacheliers), f"Réussite : {_fmt_pct(taux_reussite_bac)}", delta_color="off")
-k2.metric("Capacités Parcoursup", _fmt_int(capa_totale))
-k3.metric("Néobacheliers admis", _fmt_int(admis_neobac))
-k4.metric(
-    "Capacités / Bachelier",
-    f"{ratio_capa_bac:.2f}".replace(".", ",") if not pd.isna(ratio_capa_bac) else "N/A",
+ratio_capa_bac = (
+    capa_totale / nb_bacheliers
+    if nb_bacheliers > 0 else np.nan
 )
 
-st.divider()
+# Fonction de création des cartes KPI
 
+def carte_kpi(titre, valeur, icone, couleur, detail=""):
+    st.html(f"""
+        <div style="
+            background-color: {couleur};
+            border: 1px solid #CBD5DB;
+            border-radius: 18px;
+            padding: 24px;
+            min-height: 220px;
+            color: #203E48;
+        ">
+            <div style="
+                font-size: 30px;
+                margin-bottom: 16px;
+            ">
+                {icone}
+            </div>
+
+            <div style="
+                font-size: 16px;
+                font-weight: 600;
+                min-height: 48px;
+            ">
+                {escape(titre)}
+            </div>
+
+            <div style="
+                font-size: 28px;
+                font-weight: 700;
+            ">
+                {escape(str(valeur))}
+            </div>
+
+            <div style="
+                font-size: 13px;
+                margin-top: 8px;
+            ">
+                {escape(detail)}
+            </div>
+        </div>
+    """)
+
+
+st.subheader("Du bac à Parcoursup en quatre chiffres")
+
+st.caption(
+    "Les indicateurs évoluent selon les filtres sélectionnés."
+)
+
+k1, k2, k3, k4 = st.columns(4)
+
+with k1:
+    carte_kpi(
+        "Bacheliers admis",
+        _fmt_int(nb_bacheliers),
+        "🎓",
+        "#EDE8F2",
+        f"Réussite : {_fmt_pct(taux_reussite_bac)}"
+    )
+
+with k2:
+    carte_kpi(
+        "Places disponibles",
+        _fmt_int(capa_totale),
+        "🏛️",
+        "#E4ECE9"
+    )
+
+with k3:
+    carte_kpi(
+        "Néobacheliers admis",
+        _fmt_int(admis_neobac),
+        "👥",
+        "#E4ECEE"
+    )
+
+with k4:
+    carte_kpi(
+        "Places par bachelier",
+        f"{ratio_capa_bac:.2f}".replace(".", ",")
+        if not pd.isna(ratio_capa_bac) else "N/A",
+        "🎯",
+        "#E4E8ED"
+    )
+
+st.divider()
 # ==============================================================================
 # QUESTION 1 — ÉVOLUTION 2024 → 2025 : BACHELIERS VS CAPACITÉS PARCOURSUP
 # ==============================================================================
@@ -1084,10 +1185,14 @@ with col_q3_g1:
 with col_q3_g2:
     df_q3_tension = df_q3_table.melt(
         id_vars="Académie",
-        value_vars=["Pression (vœux / place)", "Capacités / Bachelier"],
+        value_vars=[
+            "Pression (vœux / place)",
+            "Capacités / Bachelier"
+        ],
         var_name="Indicateur",
         value_name="Ratio",
     )
+
     fig_q3_tension = px.bar(
         df_q3_tension,
         x="Indicateur",
@@ -1098,13 +1203,20 @@ with col_q3_g2:
         text_auto=".2f",
         title="Tension de la demande et offre relative (ratios)",
     )
-    fig_q3_tension.update_traces(textposition="outside")
-    fig_q3_tension.update_layout(xaxis_title="")
+
+    fig_q3_tension.update_traces(
+        textposition="outside"
+    )
+
+    fig_q3_tension.update_layout(
+        xaxis_title=""
+    )
+
     _appliquer_charte_plotly(fig_q3_tension)
+
     st.plotly_chart(fig_q3_tension, width="stretch")
 
 st.dataframe(df_q3_table, width="stretch", hide_index=True)
-
 st.subheader("Résultat et interprétation")
 st.markdown(
     "- **Réussite au bac :** supérieure à **Lille** (+1,37 pt en 2024 et +1,41 pt "

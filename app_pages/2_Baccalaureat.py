@@ -24,12 +24,37 @@ academie = st.session_state["academie"]
 # PRÉSENTATION DE LA PAGE
 # ==============================================================================
 
-st.title("Baccalauréat")
+from pathlib import Path
 
-st.markdown(
-    "Analyse des résultats du baccalauréat dans les académies "
-    "de Lille et d'Amiens pour les sessions 2024 et 2025."
+chemin_image = (
+    Path(__file__).resolve().parents[1]
+    / "assets"
+    / "images"
+    / "baccalaureat.jpg"
 )
+
+col_texte, col_image = st.columns([1, 1])
+
+with col_texte:
+    st.caption("01 — LE POINT DE DÉPART")
+
+    st.title("Le Bac, première étape vers l'avenir")
+
+    st.markdown(
+        "Comprendre la réussite des élèves, "
+        "les différences entre les voies du baccalauréat "
+        "et les dynamiques de notre territoire."
+    )
+
+    st.caption("Académies de Lille et d'Amiens · 2024–2025")
+
+with col_image:
+    if chemin_image.exists():
+        st.image(
+            str(chemin_image),
+            use_container_width=True
+        )
+        st.caption("Illustration générée par IA")
 
 st.divider()
 # ==============================================================================
@@ -57,16 +82,72 @@ else :
 # AFFICHAGE DES INDICATEURS (KPI)
 # ==============================================================================
 
-st.subheader("Les chiffres clés")
+st.subheader("La réussite scolaire en chiffres")
+
+def carte_kpi(titre, valeur, icone, couleur):
+    st.html(f"""
+        <div style="
+            background-color: {couleur};
+            border: 1px solid #D0D5DC;
+            border-radius: 14px;
+            padding: 20px;
+            min-height: 180px;
+            color: #203E48;
+        ">
+            <div style="font-size: 30px;">
+                {icone}
+            </div>
+            <div style="
+                font-size: 14px;
+                font-weight: 600;
+                margin-top: 15px;
+                min-height: 42px;
+            ">
+                {titre}
+            </div>
+            <div style="
+                font-size: 26px;
+                font-weight: 700;
+            ">
+                {valeur}
+            </div>
+        </div>
+    """)
 
 col1, col2, col3, col4 = st.columns(4)
-col1.metric("Candidats inscrits", f"{nb_inscrits:,}".replace(",", " "))
-col2.metric("Candidats présents",f"{nb_presents:,}".replace(",", " "))
-col3.metric("Diplômés",f"{nb_admis:,}".replace(",", " "))
-if taux_reussite is not None:
-    col4.metric("Taux de réussite", f"{taux_reussite:.2f} %".replace(".", ","))
-else:
-    col4.metric("Taux de réussite", "N/A")
+
+with col1:
+    carte_kpi(
+        "Candidats inscrits",
+        f"{nb_inscrits:,}".replace(",", " "),
+        "📝",
+        "#EDE8F2"
+    )
+
+with col2:
+    carte_kpi(
+        "Candidats présents",
+        f"{nb_presents:,}".replace(",", " "),
+        "👥",
+        "#E4ECEE"
+    )
+
+with col3:
+    carte_kpi(
+        "Diplômés",
+        f"{nb_admis:,}".replace(",", " "),
+        "🎓",
+        "#E4ECE9"
+    )
+
+with col4:
+    carte_kpi(
+        "Taux de réussite",
+        f"{taux_reussite:.2f} %".replace(".", ",")
+        if taux_reussite is not None else "N/A",
+        "🎯",
+        "#E4E8ED"
+    )
 
 # ==============================================================================
 # GRAPHIQUE 1 - ÉVOLUTION DES EFFECTIFS
@@ -114,8 +195,17 @@ fig_evolution.update_layout(
     bargroupgap=0.15,
     barcornerradius=6
 )
-st.plotly_chart(fig_evolution)
+st.subheader("Du candidat au diplômé")
+
 st.markdown(
+    "De l'inscription aux résultats, découvrons "
+    "les grandes étapes du baccalauréat."
+)
+
+st.plotly_chart(fig_evolution)
+
+st.info(
+    f"💡 **Ce qu'il faut retenir :** "
     f"Sur le périmètre sélectionné, "
     f"{nb_inscrits:,} candidats sont inscrits au baccalauréat "
     f"et {nb_admis:,} obtiennent leur diplôme."
@@ -126,7 +216,12 @@ st.markdown(
 # ==============================================================================
 
 st.divider()
-st.subheader("Taux de réussite par académie")
+st.subheader("Lille et Amiens : deux territoires, quels résultats ?")
+
+st.markdown(
+    "La réussite au baccalauréat est-elle la même "
+    "dans les deux académies de notre région ?"
+)
 df_reussite_academie = df_bac.groupby(["session", "academie"])[
     ["nb_presents", "nb_admis_totaux"]
 ].sum().reset_index()
@@ -170,7 +265,8 @@ if not df_reussite_academie.dropna(subset=["taux_reussite"]).empty:
         .iloc[0]
     )
 
-    st.markdown(
+    st.info(
+        f"💡 **Ce qu'il faut retenir :** "
         f"Sur le périmètre sélectionné, le taux de réussite "
         f"le plus élevé est observé dans l'académie de "
         f"**{meilleur_resultat['academie']}**, en "
@@ -183,7 +279,12 @@ if not df_reussite_academie.dropna(subset=["taux_reussite"]).empty:
 # ==============================================================================
 
 st.divider()
-st.subheader("Taux de réussite par voie")
+st.subheader("Toutes les voies mènent-elles à la même réussite ?")
+
+st.markdown(
+    "Baccalauréat général, technologique ou professionnel : "
+    "explorons les différences de réussite entre ces trois voies."
+)
 df_reussite_par_voie = df_bac.groupby(["session", "voie"])[
     ["nb_presents", "nb_admis_totaux"]
 ].sum().reset_index()
@@ -233,7 +334,8 @@ if not df_reussite_par_voie.dropna(subset=["taux_reussite"]).empty:
         .iloc[0]
     )
 
-    st.markdown(
+    st.info(
+        f"💡 **Ce qu'il faut retenir :** "
         f"Sur le périmètre sélectionné, la voie "
         f"**{meilleure_voie['voie'].lower()}** présente "
         f"le taux de réussite le plus élevé, avec "
@@ -245,7 +347,12 @@ if not df_reussite_par_voie.dropna(subset=["taux_reussite"]).empty:
 # ==============================================================================
 
 st.divider()
-st.subheader("Répartition des diplômés par voie")
+st.subheader("Le portrait de nos bacheliers")
+
+st.markdown(
+    "Comment les diplômés se répartissent-ils entre "
+    "les voies générale, technologique et professionnelle ?"
+)
 df_repartition_diplomes = df_bac.groupby(["voie","session"])[
     ["nb_admis_totaux"]
 ].sum().reset_index()
@@ -304,7 +411,8 @@ if not df_repartition_diplomes.dropna(subset=["part_diplomes"]).empty:
         .iloc[0]
     )
 
-    st.markdown(
+    st.info(
+        f"💡 **Ce qu'il faut retenir :** "
         f"La part de diplômés la plus élevée sur le périmètre "
         f"sélectionné concerne la voie "
         f"**{voie_majoritaire['voie'].lower()}**, avec "

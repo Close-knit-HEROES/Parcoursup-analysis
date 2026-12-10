@@ -65,7 +65,7 @@ with col_texte:
     """)
 
 with col_image:
-    st.image(str(chemin_image), width="stretch")
+    st.image(str(chemin_image), use_container_width=True)
     st.caption("Illustration générée par IA")
 # ==============================================================================
 # CONTEXTE ET PROBLÉMATIQUE MÉTIER
@@ -176,9 +176,12 @@ evolution_admissions = calculer_evolution(df_pcs_evolution, "admis_total")
 # AFFICHAGE DES INDICATEURS CLÉS
 # ==============================================================================
 
-st.header("Les chiffres clés")
+st.header("Les chiffres qui racontent notre territoire")
 
-st.caption("Les évolutions comparent les sessions 2025 et 2024.")
+st.caption(
+    "Les indicateurs suivent les filtres sélectionnés. "
+    "Les évolutions comparent les sessions 2025 et 2024."
+)
 
 # Fonction de formatage des pourcentages
 def formater_evolution(valeur):
@@ -186,42 +189,184 @@ def formater_evolution(valeur):
         return "Non calculable"
     return f"{valeur:+.2f} %"
 
+
+# Fonction de création des cartes KPI
+def carte_kpi(titre, valeur, evolution, icone, couleur):
+
+    valeur_formatee = f"{valeur:,.0f}".replace(",", " ")
+
+    st.html(f"""
+        <div style="
+            background-color: {couleur};
+            padding: 18px;
+            border-radius: 14px;
+            border: 1px solid #D0D8DE;
+            min-height: 220px;
+            color: #203E48;
+        ">
+            <div style="font-size: 30px;">
+                {icone}
+            </div>
+
+            <div style="font-size: 14px; font-weight: 600;
+                        margin-top: 10px; min-height: 42px;">
+                {titre}
+            </div>
+
+            <div style="font-size: 26px; font-weight: 700;">
+                {valeur_formatee}
+            </div>
+
+            <hr style="border: 0;
+                       border-top: 1px solid #C7D0D5;
+                       margin: 12px 0;">
+
+            <div style="font-size: 14px;">
+                {formater_evolution(evolution)}
+            </div>
+
+            <div style="font-size: 11px;">
+                2025 vs 2024
+            </div>
+        </div>
+    """)
+
+# Création des cinq colonnes
 col1, col2, col3, col4, col5 = st.columns(5)
 
-col1.metric(
-    "Diplômés du Bac",
-    f"{nb_diplomes:,.0f}".replace(",", " "),
-    delta=formater_evolution(evolution_diplomes),
-    delta_color="off"
+with col1:
+    carte_kpi(
+        "Diplômés du Bac",
+        nb_diplomes,
+        evolution_diplomes,
+        "🎓",
+        "#EDE8F2"
+    )
+
+with col2:
+    carte_kpi(
+        "Places proposées",
+        nb_places,
+        evolution_places,
+        "🏛️",
+        "#E4ECE9"
+    )
+
+with col3:
+    carte_kpi(
+        "Vœux formulés",
+        nb_voeux,
+        evolution_voeux,
+        "📋",
+        "#E4ECEE"
+    )
+
+with col4:
+    carte_kpi(
+        "Propositions d'admission",
+        nb_propositions,
+        evolution_propositions,
+        "✉️",
+        "#E4E8ED"
+    )
+
+with col5:
+    carte_kpi(
+        "Admissions",
+        nb_admissions,
+        evolution_admissions,
+        "🎯",
+        "#E8E3ED"
+    )
+
+st.divider()
+# ==============================================================================
+# NAVIGATION VISUELLE
+# ==============================================================================
+
+st.header("Explorez les parcours de demain")
+
+st.caption(
+    "Six angles d'analyse pour mieux comprendre "
+    "l'accès à l'enseignement supérieur."
 )
 
-col2.metric(
-    "Places proposées",
-    f"{nb_places:,.0f}".replace(",", " "),
-    delta=formater_evolution(evolution_places),
-    delta_color="off"
-)
+dossier_images = Path(__file__).resolve().parents[1] / "assets" / "images"
 
-col3.metric(
-    "Vœux formulés",
-    f"{nb_voeux:,.0f}".replace(",", " "),
-    delta=formater_evolution(evolution_voeux),
-    delta_color="off"
-)
 
-col4.metric(
-    "Propositions d'admission",
-    f"{nb_propositions:,.0f}".replace(",", " "),
-    delta=formater_evolution(evolution_propositions),
-    delta_color="off"
-)
+# Fonction de création des cartes de navigation
+def carte_navigation(image, titre, description, page):
 
-col5.metric(
-    "Admissions",
-    f"{nb_admissions:,.0f}".replace(",", " "),
-    delta=formater_evolution(evolution_admissions),
-    delta_color="off"
-)
+    with st.container(border=True):
+
+        chemin = dossier_images / image
+
+        if chemin.exists():
+            st.image(str(chemin), width="stretch")
+
+        st.subheader(titre)
+
+        st.markdown(description)
+
+        st.page_link(page, label="Explorer →")
+
+
+# Première rangée
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    carte_navigation(
+        "baccalaureat.jpg",
+        "Baccalauréat",
+        "Comprendre la réussite scolaire.",
+        "app_pages/2_Baccalaureat.py"
+    )
+
+with col2:
+    carte_navigation(
+        "offre_demande.jpg",
+        "Offre et demande",
+        "Identifier les formations sous tension.",
+        "app_pages/3_Offre_et_demande.py"
+    )
+
+with col3:
+    carte_navigation(
+        "academies.jpg",
+        "Les académies",
+        "Comparer les territoires de Lille et d'Amiens.",
+        "app_pages/4_Comparaison_academies.py"
+    )
+
+
+# Deuxième rangée
+col4, col5, col6 = st.columns(3)
+
+with col4:
+    carte_navigation(
+        "admission.jpg",
+        "Les admissions",
+        "Décrypter le processus d'admission.",
+        "app_pages/5_Processus_admission.py"
+    )
+
+with col5:
+    carte_navigation(
+        "disparites.jpg",
+        "Profils et disparités",
+        "Comprendre les écarts entre les profils.",
+        "app_pages/6_Profils_et_disparites.py"
+    )
+
+with col6:
+    carte_navigation(
+        "croisement.jpg",
+        "Du Bac à Parcoursup",
+        "Mettre en perspective les deux dispositifs.",
+        "app_pages/7_Croisement_Bac_Parcoursup.py"
+    )
+
+st.caption("Illustrations générées par IA.")
 
 st.divider()
 
