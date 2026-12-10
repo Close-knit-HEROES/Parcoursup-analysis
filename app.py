@@ -31,8 +31,8 @@ if dotenv_path:
 else:
     for candidate_env in (
         PROJECT_ROOT / ".env",
-        PROJECT_ROOT / "Analyse" / ".env",
-        PROJECT_ROOT / "Exploration" / ".env",
+        PROJECT_ROOT / "4 - Analyse" / ".env",
+        PROJECT_ROOT / "3 - Exploration" / ".env",
     ):
         if candidate_env.exists():
             load_dotenv(candidate_env)
@@ -44,10 +44,26 @@ else:
 # ==============================================================================
 @st.cache_resource
 def get_snowflake_connection():
-    """Ouvre et met en cache la connexion Snowflake via token PAT (variables .env)."""
-    account = os.getenv("SNOWFLAKE_ACCOUNT")
-    user = os.getenv("SNOWFLAKE_USER") or os.getenv("user")
-    token = os.getenv("SNOWFLAKE_TOKEN") or os.getenv("SNOWFLAKE_PAT")
+    """Ouvre et met en cache la connexion Snowflake via token PAT (`st.secrets` ou `.env`)."""
+    sf_secrets = {}
+    try:
+        sf_secrets = dict(st.secrets.get("snowflake", {}))
+    except Exception:
+        sf_secrets = {}
+
+    def _cfg(secret_key: str, *env_keys: str, default: str | None = None) -> str | None:
+        val = sf_secrets.get(secret_key)
+        if val:
+            return str(val).strip()
+        for k in env_keys:
+            val = os.getenv(k)
+            if val:
+                return val.strip()
+        return default
+
+    account = _cfg("account", "SNOWFLAKE_ACCOUNT")
+    user = _cfg("user", "SNOWFLAKE_USER", "user")
+    token = _cfg("token", "SNOWFLAKE_TOKEN", "SNOWFLAKE_PAT") or _cfg("pat", "SNOWFLAKE_PAT")
     if not account or not user or not token:
         return None
 
@@ -59,9 +75,10 @@ def get_snowflake_connection():
             user=user,
             authenticator="PROGRAMMATIC_ACCESS_TOKEN",
             token=token,
-            warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "PARCOURSUP"),
-            database=os.getenv("SNOWFLAKE_DATABASE", "PCS_DATA"),
-            schema=os.getenv("SNOWFLAKE_SCHEMA", "STAGING"),
+            role=_cfg("role", "SNOWFLAKE_ROLE"),
+            warehouse=_cfg("warehouse", "SNOWFLAKE_WAREHOUSE", default="PARCOURSUP"),
+            database=_cfg("database", "SNOWFLAKE_DATABASE", default="PCS_DATA"),
+            schema=_cfg("schema", "SNOWFLAKE_SCHEMA", default="STAGING"),
             login_timeout=10,
             network_timeout=15,
             enable_server_session_keep_alive_auto_detection=False,

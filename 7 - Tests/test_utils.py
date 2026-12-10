@@ -98,6 +98,40 @@ class SnowflakeClientCacheTests(unittest.TestCase):
                 self.assertEqual(len(parquet_files), 1)
                 self.assertEqual(list(cache_dir.glob("*.pkl")), [])
 
+    def test_snowflake_client_reads_streamlit_secrets_without_dotenv(self) -> None:
+        expected_df = pd.DataFrame({"session": [2025], "effectif": [42]})
+        fake_secrets = {
+            "SNOWFLAKE_ACCOUNT": "org-cloud",
+            "SNOWFLAKE_USER": "cloud_user",
+            "SNOWFLAKE_TOKEN": "cloud_pat_token",
+            "SNOWFLAKE_WAREHOUSE": "PARCOURSUP",
+            "SNOWFLAKE_DATABASE": "PCS_DATA",
+            "SNOWFLAKE_SCHEMA": "STAGING",
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cache_dir = Path(tmp_dir) / "cache"
+            mock_cursor = MagicMock()
+            mock_cursor.fetch_pandas_all.return_value = expected_df
+            mock_conn = MagicMock()
+            mock_conn.is_closed.return_value = False
+            mock_conn.cursor.return_value = mock_cursor
+
+            with (
+                patch("snowflake_client.find_dotenv", return_value=""),
+                patch("snowflake_client._load_streamlit_snowflake_secrets", return_value=fake_secrets),
+                patch("snowflake_client.snowflake.connector.connect", return_value=mock_conn) as mock_connect,
+            ):
+                client = SnowflakeClient(cache_dir=str(cache_dir), cache_ttl=3600)
+                df = client.query("SELECT 2")
+
+                self.assertEqual(mock_connect.call_count, 1)
+                _, kwargs = mock_connect.call_args
+                self.assertEqual(kwargs["account"], "org-cloud")
+                self.assertEqual(kwargs["user"], "cloud_user")
+                self.assertEqual(kwargs["token"], "cloud_pat_token")
+                self.assertEqual(kwargs["warehouse"], "PARCOURSUP")
+                pd.testing.assert_frame_equal(df, expected_df)
+
 
 if __name__ == "__main__":
     unittest.main()

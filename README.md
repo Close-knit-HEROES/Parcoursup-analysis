@@ -220,18 +220,30 @@ Pour générer un hash Argon2id pour un utilisateur :
 
 Renseignez ensuite `allowed_users` et `[auth.users]` dans `.streamlit/secrets.toml`. Tout utilisateur absent de `allowed_users` est refusé, même avec un mot de passe valide.
 
-### 2. Connexion Snowflake (optionnelle)
+### 2. Connexion Snowflake (optionnelle en local, recommandée sur Streamlit Cloud)
 
-Si les fichiers CSV de `1 - Data's/staging/` sont présents, l'application fonctionne sans Snowflake. Pour activer la lecture SQL directe depuis Snowflake, créez un fichier `.env` à la racine du dépôt (ou dans `4 - Analyse/.env`, ignoré par Git) :
+Si les fichiers CSV de `1 - Data/staging/` sont présents, l'application fonctionne sans Snowflake. Pour activer la lecture SQL directe depuis Snowflake :
 
-```dotenv
-SNOWFLAKE_ACCOUNT=ORGANISATION-COMPTE
-SNOWFLAKE_USER=votre_utilisateur
-SNOWFLAKE_TOKEN=votre_programmatic_access_token
-SNOWFLAKE_WAREHOUSE=PARCOURSUP
-SNOWFLAKE_DATABASE=PCS_DATA
-SNOWFLAKE_SCHEMA=STAGING
-```
+- **En local** : créez un fichier `.env` à la racine du dépôt (ou dans `4 - Analyse/.env`, ignoré par Git) :
+  ```dotenv
+  SNOWFLAKE_ACCOUNT=ORGANISATION-COMPTE
+  SNOWFLAKE_USER=votre_utilisateur
+  SNOWFLAKE_TOKEN=votre_programmatic_access_token
+  SNOWFLAKE_WAREHOUSE=PARCOURSUP
+  SNOWFLAKE_DATABASE=PCS_DATA
+  SNOWFLAKE_SCHEMA=STAGING
+  ```
+- **Sur Streamlit Community Cloud (`share.streamlit.io`)** : renseignez directement les sections `[auth]`, `[auth.users]` et `[snowflake]` (voir [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example)) dans **App settings → Secrets**.
+
+### 3. Déploiement sur Streamlit Community Cloud (avec Snowflake)
+
+1. Rendez-vous sur [share.streamlit.io](https://share.streamlit.io/) et cliquez sur **Create app → Deploy a public app from GitHub**.
+2. Sélectionnez :
+   - **Repository** : `Close-knit-HEROES/Parcoursup-analysis`
+   - **Branch** : `dev` (ou `main`)
+   - **Main file path** : `app.py`
+3. Dans **Advanced settings → Secrets**, collez votre configuration TOML contenant `[auth]`, `[auth.users]` (avec le compte `formateur` si souhaité) et `[snowflake]`.
+4. Cliquez sur **Deploy!** — l'application installe automatiquement [requirements.txt](requirements.txt) et se connecte directement à `PCS_DATA.STAGING` sur Snowflake (avec repli automatique sur les CSV Silver si besoin).
 
 ---
 
