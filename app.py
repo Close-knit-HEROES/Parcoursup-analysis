@@ -99,47 +99,47 @@ df_bac, df_pcs, mode = charger_donnees()
 
 pages = [
     st.Page(
-        "app_pages/1_Vue_ensemble.py",
+        "5 - App_pages/1_Vue_ensemble.py",
         title="Vue d'ensemble",
         icon="🏠"
     ),
     st.Page(
-        "app_pages/2_Baccalaureat.py",
+        "5 - App_pages/2_Baccalaureat.py",
         title="Baccalauréat",
         icon="🎓"
     ),
     st.Page(
-        "app_pages/3_Offre_et_demande.py",
+        "5 - App_pages/3_Offre_et_demande.py",
         title="Offre et demande",
         icon="📊"
     ),
     st.Page(
-        "app_pages/4_Comparaison_academies.py",
+        "5 - App_pages/4_Comparaison_academies.py",
         title="Comparaison des académies",
         icon="📍"
     ),
     st.Page(
-        "app_pages/5_Processus_admission.py",
+        "5 - App_pages/5_Processus_admission.py",
         title="Processus d'admission",
         icon="📈"
     ),
     st.Page(
-        "app_pages/6_Profils_et_disparites.py",
+        "5 - App_pages/6_Profils_et_disparites.py",
         title="Profils et disparités",
         icon="👥"
     ),
     st.Page(
-        "app_pages/7_Croisement_Bac_Parcoursup.py",
+        "5 - App_pages/7_Croisement_Bac_Parcoursup.py",
         title="Croisement Bac / Parcoursup",
         icon="🔗"
     ),
     st.Page(
-        "app_pages/8_Exploration.py",
+        "5 - App_pages/8_Exploration.py",
         title="Exploration des données",
         icon="🔍"
     ),
     st.Page(
-        "app_pages/9_Methodologie.py",
+        "5 - App_pages/9_Methodologie.py",
         title="Méthodologie et limites",
         icon="📚"
     ),
@@ -151,8 +151,26 @@ navigation = st.navigation(pages, position="hidden")
 # ==============================================================================
 # 4. BARRE LATÉRALE ET NAVIGATION PERSONNALISÉE
 # ==============================================================================
+# Identité visuelle Close-knit HEROES
+chemin_logo = PROJECT_ROOT / "6 - Images" / "logo_heroes.png"
 
-st.sidebar.title("🎓 Baccalauréat & Parcoursup")
+if chemin_logo.exists():
+    from PIL import Image
+
+    logo = Image.open(chemin_logo).convert("RGBA")
+
+    fond = Image.new("RGBA", logo.size, "#E4E8ED")
+    fond.alpha_composite(logo)
+
+   # Suppression des marges transparentes du logo
+zone_logo = logo.getbbox()
+
+if zone_logo:
+    fond = fond.crop(zone_logo)
+
+st.sidebar.image(fond.convert("RGB"), width=220)
+
+st.sidebar.title("Baccalauréat & Parcoursup")
 st.sidebar.caption(f"Source : {mode}")
 render_sidebar_user()
 

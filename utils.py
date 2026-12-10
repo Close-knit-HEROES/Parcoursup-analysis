@@ -24,7 +24,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-ANALYSE_DIR = PROJECT_ROOT / "Analyse"
+ANALYSE_DIR = PROJECT_ROOT / "4 - Analyse"
 if str(ANALYSE_DIR) not in sys.path:
     sys.path.insert(0, str(ANALYSE_DIR))
 
@@ -39,17 +39,17 @@ dotenv_path = find_dotenv()
 if dotenv_path:
     load_dotenv(dotenv_path)
 
-# Sinon, recherche du fichier .env dans le dossier Exploration
+# Sinon, recherche du fichier .env dans le dossier 3 - Exploration
 else:
-    fallback_env = Path(__file__).resolve().parent / "Exploration" / ".env"
+    fallback_env = Path(__file__).resolve().parent / "3 - Exploration" / ".env"
 
     # Vérification de l'existence du fichier avant son chargement
     if fallback_env.exists():
         load_dotenv(fallback_env)
 
 # Chemins vers les fichiers CSV (fallback local si Snowflake est indisponible)
-BAC_CSV_PATH = PROJECT_ROOT / "data" / "staging" / "bac_silver.csv"
-PCS_CSV_PATH = PROJECT_ROOT / "data" / "staging" / "parcoursup_silver.csv"
+BAC_CSV_PATH = PROJECT_ROOT / "1 - Data" / "staging" / "bac_silver.csv"
+PCS_CSV_PATH = PROJECT_ROOT / "1 - Data" / "staging" / "parcoursup_silver.csv"
 
 SQL_BAC = """
 SELECT *
@@ -116,7 +116,7 @@ def charger_donnees():
         if BAC_CSV_PATH.exists() and PCS_CSV_PATH.exists():
             df_bac = pd.read_csv(BAC_CSV_PATH, sep=";")
             df_pcs = pd.read_csv(PCS_CSV_PATH, sep=";")
-            mode = "CSV locaux (fallback data/staging)"
+            mode = "CSV locaux (fallback 1 - Data/staging)"
         else:
             raise
 
