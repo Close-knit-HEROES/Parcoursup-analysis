@@ -7,3 +7,6 @@ __pycache__/
 *.pyc
 .cache_snowflake/
 .streamlit/secrets.toml
+~$*.pptx
+~$*.docx
+~$*.xlsx
