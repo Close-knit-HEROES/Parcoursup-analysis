@@ -205,10 +205,9 @@ with col2:
 with col3:
     carte_kpi(
         "Académies",
-        2,
+        2, "Lille et Amiens"
         "🏛️",
         "#E4ECEE",
-        "Lille et Amiens"
     )
 
 with col4:
