@@ -28,9 +28,9 @@ def load_data(file_path):
     
     return df
 
-# 3. Résolution du chemin vers data/staging/parcoursup_silver.csv
+# 3. Résolution du chemin vers 1 - Data's/staging/parcoursup_silver.csv
 BASE_DIR = Path(__file__).resolve().parent
-csv_path = (BASE_DIR / "../data/staging/parcoursup_silver.csv").resolve()
+csv_path = (BASE_DIR / "../1 - Data's/staging/parcoursup_silver.csv").resolve()
 
 if not csv_path.exists():
     st.error(f"Fichier introuvable à l'adresse : {csv_path}")

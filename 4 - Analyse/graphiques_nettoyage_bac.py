@@ -6,14 +6,14 @@ racine = Path(__file__).resolve().parent.parent
 
 # Chargement des données brutes
 df_brut = pd.read_csv(
-    racine / "data/raw/fr-en-baccalaureat-par-academie.csv",
+    racine / "1 - Data's/raw/fr-en-baccalaureat-par-academie.csv",
     sep=";",
     keep_default_na=False
 )
 
 # Chargement des données nettoyées
 df_clean = pd.read_csv(
-    racine / "data/staging/bac_silver.csv",
+    racine / "1 - Data's/staging/bac_silver.csv",
     sep=";",
     keep_default_na=False
 )

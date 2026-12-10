@@ -33,7 +33,7 @@ dotenv_path = find_dotenv()
 if dotenv_path:
     load_dotenv(dotenv_path)
 else:
-    fallback_env = PROJECT_ROOT / "Exploration" / ".env"
+    fallback_env = PROJECT_ROOT / "3 - Exploration" / ".env"
     if fallback_env.exists():
         load_dotenv(fallback_env)
 
@@ -50,8 +50,8 @@ if not require_authentication(
 # ==============================================================================
 # CHARGEMENT DES DONNÉES (CSV SILVER LOCAUX OU FALLBACK SNOWFLAKE)
 # ==============================================================================
-BAC_CSV_PATH = PROJECT_ROOT / "data" / "staging" / "bac_silver.csv"
-PCS_CSV_PATH = PROJECT_ROOT / "data" / "staging" / "parcoursup_silver.csv"
+BAC_CSV_PATH = PROJECT_ROOT / "1 - Data's" / "staging" / "bac_silver.csv"
+PCS_CSV_PATH = PROJECT_ROOT / "1 - Data's" / "staging" / "parcoursup_silver.csv"
 
 
 @st.cache_data(show_spinner="Chargement des données...")
@@ -59,7 +59,7 @@ def charger_donnees():
     if BAC_CSV_PATH.exists() and PCS_CSV_PATH.exists():
         df_bac = pd.read_csv(BAC_CSV_PATH, sep=";")
         df_pcs = pd.read_csv(PCS_CSV_PATH, sep=";")
-        mode = "CSV locaux (data/staging)"
+        mode = "CSV locaux (1 - Data's/staging)"
     else:
         import snowflake.connector
 

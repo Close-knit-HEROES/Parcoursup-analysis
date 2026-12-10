@@ -11,11 +11,13 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+ANALYSE_DIR = PROJECT_ROOT / "4 - Analyse"
+for path_entry in (str(PROJECT_ROOT), str(ANALYSE_DIR)):
+    if path_entry not in sys.path:
+        sys.path.insert(0, path_entry)
 
 import utils  # noqa: E402
-from Analyse.snowflake_client import SnowflakeClient  # noqa: E402
+from snowflake_client import SnowflakeClient  # noqa: E402
 
 
 class UtilsDataTests(unittest.TestCase):
@@ -80,8 +82,8 @@ class SnowflakeClientCacheTests(unittest.TestCase):
             mock_conn.cursor.return_value = mock_cursor
 
             with (
-                patch("Analyse.snowflake_client.find_dotenv", return_value=str(env_file)),
-                patch("Analyse.snowflake_client.snowflake.connector.connect", return_value=mock_conn) as mock_connect,
+                patch("snowflake_client.find_dotenv", return_value=str(env_file)),
+                patch("snowflake_client.snowflake.connector.connect", return_value=mock_conn) as mock_connect,
             ):
                 client = SnowflakeClient(cache_dir=str(cache_dir), cache_ttl=3600)
                 df_first = client.query("SELECT 1")

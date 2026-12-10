@@ -7,14 +7,14 @@ racine = Path(__file__).resolve().parent.parent
 
 # Chargement des données brutes
 df_brut_2024 = pd.read_csv(
-    racine / "data/raw/parcoursup-2024-brut.csv",
+    racine / "1 - Data's/raw/parcoursup-2024-brut.csv",
     sep=";",
     dtype=str,
     keep_default_na=False
 )
 
 df_brut_2025 = pd.read_csv(
-    racine / "data/raw/parcoursup-2025-brut.csv",
+    racine / "1 - Data's/raw/parcoursup-2025-brut.csv",
     sep=";",
     dtype=str,
     keep_default_na=False
@@ -22,14 +22,14 @@ df_brut_2025 = pd.read_csv(
 
 # Chargement des données nettoyées
 df_clean_2024 = pd.read_csv(
-    racine / "data/staging/parcoursup_2024_silver.csv",
+    racine / "1 - Data's/staging/parcoursup_2024_silver.csv",
     sep=";",
     dtype=str,
     keep_default_na=False
 )
 
 df_clean_2025 = pd.read_csv(
-    racine / "data/staging/parcoursup_2025_silver.csv",
+    racine / "1 - Data's/staging/parcoursup_2025_silver.csv",
     sep=";",
     dtype=str,
     keep_default_na=False

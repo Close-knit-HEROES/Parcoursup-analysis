@@ -46,8 +46,7 @@ st.caption("By Close-knit HEROES")
 # Chemin vers la bannière d'accueil
 chemin_image = (
     Path(__file__).resolve().parents[1]
-    / "assets"
-    / "images"
+    / "6 - Images"
     / "banniere_accueil.jpg"
 )
 

@@ -94,7 +94,7 @@ class AuthLogicTests(unittest.TestCase):
 
 
 class StreamlitAppAuthTests(unittest.TestCase):
-    """Tests d'intégration AppTest sur `app.py` et `Analyse/Apercu_streamlit.py`."""
+    """Tests d'intégration AppTest sur `app.py` et `4 - Analyse/PCS_BAC.py`."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -140,9 +140,9 @@ class StreamlitAppAuthTests(unittest.TestCase):
 
         # Accès direct aux pages protégées sans authentification -> bloqué (non enregistrées dans st.navigation)
         with self.assertRaises(ValueError):
-            at.switch_page("app_pages/8_Exploration.py")
+            at.switch_page("5 - App_pages/8_Exploration.py")
         with self.assertRaises(ValueError):
-            at.switch_page("app_pages/9_Methodologie.py")
+            at.switch_page("5 - App_pages/9_Methodologie.py")
 
         # Soumission avec champs vides -> message d'erreur de validation
         at.form_submit_button[0].click().run()
@@ -181,11 +181,11 @@ class StreamlitAppAuthTests(unittest.TestCase):
 
         # Vérification des filtres et navigation vers les pages protégées (Exploration + Méthodologie)
         self.assertGreaterEqual(len(at.sidebar.selectbox), 3)
-        at.switch_page("app_pages/8_Exploration.py").run()
+        at.switch_page("5 - App_pages/8_Exploration.py").run()
         self.assertFalse(at.exception)
         self.assertGreaterEqual(len(at.dataframe), 1)
 
-        at.switch_page("app_pages/9_Methodologie.py").run()
+        at.switch_page("5 - App_pages/9_Methodologie.py").run()
         self.assertFalse(at.exception)
         self.assertGreaterEqual(len(at.title), 1)
 
@@ -204,8 +204,8 @@ class StreamlitAppAuthTests(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertTrue(at.session_state["auth_authenticated"])
 
-    def test_apercu_streamlit_login_and_logout(self) -> None:
-        at = self._run_app_test(PROJECT_ROOT / "Analyse" / "Apercu_streamlit.py")
+    def test_pcs_bac_streamlit_login_and_logout(self) -> None:
+        at = self._run_app_test(PROJECT_ROOT / "4 - Analyse" / "PCS_BAC.py")
         self.assertFalse(at.exception)
         self.assertFalse(at.session_state["auth_authenticated"])
         self.assertEqual(len(at.metric), 0)

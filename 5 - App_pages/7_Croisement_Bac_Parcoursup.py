@@ -14,12 +14,12 @@ import streamlit as st
 from utils import COULEURS_ACADEMIES
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-ANALYSE_DIR = PROJECT_ROOT / "Analyse"
+ANALYSE_DIR = PROJECT_ROOT / "4 - Analyse"
 if str(ANALYSE_DIR) not in sys.path:
     sys.path.insert(0, str(ANALYSE_DIR))
 
 # ==============================================================================
-# CHARTE GRAPHIQUE - PIGEON IRISÉ (doc/charte_graphique.md)
+# CHARTE GRAPHIQUE - PIGEON IRISÉ (8 - Doc/charte_graphique.md)
 # ==============================================================================
 
 GRIS_ARDOISE = "#454B56"   # Titres, navigation et session 2024
@@ -55,7 +55,7 @@ ORDRE_VOIES = ["Général", "Technologique", "Professionnel"]
 
 
 def _appliquer_charte_plotly(fig, is_pct: bool = False):
-    """Applique uniformément la charte Pigeon irisé (doc/charte_graphique.md & .streamlit/config.toml)."""
+    """Applique uniformément la charte Pigeon irisé (8 - Doc/charte_graphique.md & .streamlit/config.toml)."""
     fig.update_layout(
         font=dict(family="Arial, sans-serif", color=GRIS_FONCE, size=13),
         title_font=dict(family="Arial, sans-serif", color=GRIS_ARDOISE, size=16),
@@ -83,7 +83,7 @@ def _appliquer_charte_plotly(fig, is_pct: bool = False):
     return fig
 
 # ==============================================================================
-# REQUÊTES SQL SNOWFLAKE (ISSUES DE Analyse/6_PCS_BAC.py)
+# REQUÊTES SQL SNOWFLAKE (ISSUES DE 4 - Analyse/6_PCS_BAC.py)
 # ==============================================================================
 
 # ------------------------------------------------------------------------------

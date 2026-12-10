@@ -13,7 +13,7 @@ class SnowflakeClient:
 
     def __init__(self, cache_dir: str = ".cache_snowflake", cache_ttl: int = 3600):
         current_dir = Path(__file__).resolve().parent
-        project_root = current_dir.parent if current_dir.name == "Analyse" else current_dir
+        project_root = current_dir.parent if current_dir.name == "4 - Analyse" else current_dir
 
         # Recherche et charge le fichier .env avec override=True
         env_path = find_dotenv(usecwd=True)
