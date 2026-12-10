@@ -33,16 +33,6 @@ image_offre = (
 )
 
 if image_offre.is_file():
-    st.image(str(image_offre), use_container_width=True)
-    from pathlib import Path
-
-image_offre = (
-    Path(__file__).resolve().parents[1]
-    / "6 - Images"
-    / "offre_demande.jpg"
-)
-
-if image_offre.is_file():
     st.image(str(image_offre), width="stretch")
 st.title("Offre et demande")
 
