@@ -333,15 +333,29 @@ fig_ratio.update_layout(
     bargap=0.45,
     barcornerradius=6,
     showlegend=False,
-    yaxis_rangemode="tozero"
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+
+ratios_evol = df_evolution["ratio_propositions"].dropna()
+if not ratios_evol.empty:
+    min_re = float(ratios_evol.min())
+    max_re = float(ratios_evol.max())
+    if min_re >= 38 and max_re <= 42:
+        fig_ratio.update_yaxes(range=[38, 42], ticksuffix=" %")
+    else:
+        fig_ratio.update_yaxes(
+            range=[max(0.0, min_re - 2.0), min(100.0, max_re + 2.0)],
+            ticksuffix=" %",
+        )
 
 fig_ratio.update_traces(
     texttemplate="%{text:.2f} %",
-    textposition="inside"
+    textposition="outside"
 )
 
 st.plotly_chart(fig_ratio)
+st.caption("Échelle verticale zoomée pour mieux visualiser l'évolution entre les sessions.")
 
 # Interprétation dynamique
 df_ratio_valide = df_evolution.dropna(
@@ -433,8 +447,18 @@ fig_phases = px.bar(
 
 fig_phases.update_layout(
     bargap=0.45,
-    barcornerradius=6
+    barcornerradius=6,
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+
+min_pp = float(df_evolution["acc_pp"].min())
+max_tot_phases = float((df_evolution["acc_pp"] + df_evolution["acc_pc"]).max())
+if max_tot_phases > 0:
+    if min_pp >= 56_000:
+        fig_phases.update_yaxes(range=[56_000, max(66_000.0, max_tot_phases * 1.02)])
+    else:
+        fig_phases.update_yaxes(range=[max(0.0, min_pp * 0.90), max_tot_phases * 1.05])
 
 fig_phases.update_traces(
     texttemplate="%{text:,.0f}",
@@ -442,6 +466,7 @@ fig_phases.update_traces(
 )
 
 st.plotly_chart(fig_phases)
+st.caption("Échelle verticale zoomée pour mieux visualiser l'évolution des admissions par phase.")
 
 nb_pp = df_pcs["acc_pp"].sum()
 nb_pc = df_pcs["acc_pc"].sum()
@@ -499,8 +524,17 @@ fig_repartition = px.bar(
 fig_repartition.update_layout(
     bargap=0.45,
     barcornerradius=6,
-    yaxis_range=[0, 100]
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+
+pp_parts = df_phases[df_phases["phase"] == "Phase principale"]["part_admissions"].dropna()
+if not pp_parts.empty:
+    min_pp_part = float(pp_parts.min())
+    y_min_rep = 89.0 if min_pp_part >= 89.0 else max(0.0, min_pp_part - 3.0)
+    fig_repartition.update_yaxes(range=[y_min_rep, 100], ticksuffix=" %")
+else:
+    fig_repartition.update_yaxes(range=[0, 100], ticksuffix=" %")
 
 fig_repartition.update_traces(
     texttemplate="%{text:.2f} %",
@@ -508,6 +542,7 @@ fig_repartition.update_traces(
 )
 
 st.plotly_chart(fig_repartition)
+st.caption("Échelle verticale zoomée pour mieux visualiser la part de chaque phase.")
 
 if nb_admissions > 0:
 

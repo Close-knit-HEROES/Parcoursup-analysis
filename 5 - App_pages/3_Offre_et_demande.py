@@ -214,15 +214,25 @@ fig_capacite = px.bar(
 fig_capacite.update_layout(
     bargap=0.45,
     barcornerradius=6,
-    showlegend=False
+    showlegend=False,
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+
+min_cap = float(df_evolution_pcs["capa_fin"].min())
+max_cap = float(df_evolution_pcs["capa_fin"].max())
+if max_cap > 0:
+    y_min = 74_000 if min_cap >= 74_000 else max(0.0, min_cap * 0.80)
+    y_max = 76_000 if min_cap >= 74_000 else max_cap * 1.06
+    fig_capacite.update_yaxes(range=[y_min, y_max])
 
 fig_capacite.update_traces(
     texttemplate="%{text:,.0f}",
-    textposition="inside"
+    textposition="outside"
 )
 
 st.plotly_chart(fig_capacite)
+st.caption("Échelle verticale zoomée pour mieux visualiser l'évolution entre les sessions.")
 
 # Interprétation dynamique
 meilleure_capacite = df_evolution_pcs.loc[
@@ -268,15 +278,25 @@ fig_voeux = px.bar(
 fig_voeux.update_layout(
     bargap=0.45,
     barcornerradius=6,
-    showlegend=False
+    showlegend=False,
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+
+min_voeux = float(df_evolution_pcs["voe_tot"].min())
+max_voeux = float(df_evolution_pcs["voe_tot"].max())
+if max_voeux > 0:
+    y_min_v = 800_000 if min_voeux >= 800_000 else max(0.0, min_voeux * 0.80)
+    y_max_v = max(1_000_000.0, max_voeux * 1.03) if min_voeux >= 800_000 else max_voeux * 1.06
+    fig_voeux.update_yaxes(range=[y_min_v, y_max_v])
 
 fig_voeux.update_traces(
     texttemplate="%{text:,.0f}",
-    textposition="inside"
+    textposition="outside"
 )
 
 st.plotly_chart(fig_voeux)
+st.caption("Échelle verticale zoomée pour mieux visualiser l'évolution entre les sessions.")
 
 # Interprétation dynamique
 if len(df_evolution_pcs) == 2:

@@ -280,12 +280,25 @@ fig_taux_bac = configurer_graphique_taux(
 
 fig_taux_bac.update_layout(showlegend=False)
 
+taux_bac_valides = df_taux_bac["Taux de proposition"].dropna()
+if not taux_bac_valides.empty:
+    min_tb = float(taux_bac_valides.min())
+    max_tb = float(taux_bac_valides.max())
+    if min_tb >= 38 and max_tb <= 46:
+        fig_taux_bac.update_yaxes(range=[38, 46], ticksuffix=" %")
+    else:
+        fig_taux_bac.update_yaxes(
+            range=[max(0.0, min_tb - 2.0), min(100.0, max_tb + 2.0)],
+            ticksuffix=" %",
+        )
+
 st.plotly_chart(fig_taux_bac, use_container_width=True)
 
 st.caption(
     "Les taux sont calculés à partir des propositions et des vœux "
     "cumulés en phase principale et complémentaire. "
-    "Ils ne représentent pas des probabilités individuelles d'admission."
+    "Ils ne représentent pas des probabilités individuelles d'admission. "
+    "Échelle verticale zoomée pour mieux visualiser les écarts."
 )
 
 
@@ -497,6 +510,18 @@ if not df_comparaison_bac.empty:
 
     fig_comparaison_bac.update_layout(showlegend=False)
 
+    taux_form_valides = df_taux_formation["Taux de proposition"].dropna()
+    if not taux_form_valides.empty:
+        min_tf = float(taux_form_valides.min())
+        max_tf = float(taux_form_valides.max())
+        if min_tf >= 12 and max_tf <= 18:
+            fig_comparaison_bac.update_yaxes(range=[12, 18], ticksuffix=" %")
+        else:
+            fig_comparaison_bac.update_yaxes(
+                range=[max(0.0, min_tf - 2.0), min(100.0, max_tf + 3.0)],
+                ticksuffix=" %",
+            )
+
     st.plotly_chart(
         fig_comparaison_bac,
         use_container_width=True
@@ -567,6 +592,19 @@ if not df_evolution_bac.empty:
         "Taux de proposition",
         hauteur=400
     )
+
+    fig_evolution_bac.update_xaxes(type="category")
+    taux_ev_valides = df_evolution_bac["Taux de proposition"].dropna()
+    if not taux_ev_valides.empty:
+        min_ev = float(taux_ev_valides.min())
+        max_ev = float(taux_ev_valides.max())
+        if min_ev >= 36 and max_ev <= 50:
+            fig_evolution_bac.update_yaxes(range=[36, 50], ticksuffix=" %")
+        else:
+            fig_evolution_bac.update_yaxes(
+                range=[max(0.0, min_ev - 2.0), min(100.0, max_ev + 3.0)],
+                ticksuffix=" %",
+            )
 
     fig_evolution_bac.for_each_annotation(
         lambda a: a.update(text=a.text.split("=")[-1])
@@ -991,6 +1029,21 @@ fig_admis_sexe = configurer_graphique_taux(
     "Part des filles"
 )
 
+sexe_vals = pd.concat([
+    df_admis_sexe["Part des filles parmi les vœux"],
+    df_admis_sexe["Part des filles parmi les admis"],
+]).dropna()
+if not sexe_vals.empty:
+    min_sx = float(sexe_vals.min())
+    max_sx = float(sexe_vals.max())
+    if min_sx >= 54 and max_sx <= 58:
+        fig_admis_sexe.update_yaxes(range=[54, 58], ticksuffix=" %")
+    else:
+        fig_admis_sexe.update_yaxes(
+            range=[max(0.0, min_sx - 1.5), min(100.0, max_sx + 1.5)],
+            ticksuffix=" %",
+        )
+
 st.plotly_chart(
     fig_admis_sexe,
     use_container_width=True
@@ -1251,6 +1304,21 @@ fig_boursiers = configurer_graphique_taux(
     "Taux de classement",
     hauteur=400
 )
+
+brs_vals = pd.concat([
+    df_taux_boursiers["Boursiers"],
+    df_taux_boursiers["Non-boursiers"],
+]).dropna()
+if not brs_vals.empty:
+    min_br = float(brs_vals.min())
+    max_br = float(brs_vals.max())
+    if min_br >= 73 and max_br <= 86:
+        fig_boursiers.update_yaxes(range=[73, 86], ticksuffix=" %")
+    else:
+        fig_boursiers.update_yaxes(
+            range=[max(0.0, min_br - 2.0), min(100.0, max_br + 3.0)],
+            ticksuffix=" %",
+        )
 
 st.plotly_chart(
     fig_boursiers,
@@ -1539,6 +1607,18 @@ if not df_detail_brs.empty:
     )
 
     fig_detail_brs.update_layout(showlegend=False)
+
+    detail_brs_vals = df_graphique_formation_brs["Taux de classement"].dropna()
+    if not detail_brs_vals.empty:
+        min_db = float(detail_brs_vals.min())
+        max_db = float(detail_brs_vals.max())
+        if min_db >= 8 and max_db <= 25:
+            fig_detail_brs.update_yaxes(range=[8, 25], ticksuffix=" %")
+        else:
+            fig_detail_brs.update_yaxes(
+                range=[max(0.0, min_db - 2.0), min(100.0, max_db + 3.0)],
+                ticksuffix=" %",
+            )
 
     st.plotly_chart(
         fig_detail_brs,

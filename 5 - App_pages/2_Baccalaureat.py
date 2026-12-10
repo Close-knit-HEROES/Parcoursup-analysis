@@ -249,13 +249,23 @@ fig_reussite_academie.update_layout(
     bargap=0.35,
     bargroupgap=0.15,
     barcornerradius=6,
-    yaxis_range=[0,100]
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+taux_valides = df_reussite_academie["taux_reussite"].dropna()
+if not taux_valides.empty:
+    y_min_bac = max(0.0, float(np.floor((taux_valides.min() - 4) / 5) * 5))
+    y_max_bac = min(100.0, float(np.ceil((taux_valides.max() + 2) / 5) * 5))
+    fig_reussite_academie.update_yaxes(range=[y_min_bac, y_max_bac], ticksuffix=" %")
+else:
+    fig_reussite_academie.update_yaxes(range=[0, 100], ticksuffix=" %")
+
 fig_reussite_academie.update_traces(
     texttemplate="%{text:.2f} %",
-    textposition = "outside"
-    )
+    textposition="outside"
+)
 st.plotly_chart(fig_reussite_academie)
+st.caption("Échelle verticale zoomée pour mieux visualiser les écarts entre académies et sessions.")
 if not df_reussite_academie.dropna(subset=["taux_reussite"]).empty:
     meilleur_resultat = (
         df_reussite_academie

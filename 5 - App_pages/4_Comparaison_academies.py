@@ -597,8 +597,21 @@ fig_propositions.update_layout(
     bargap=0.35,
     bargroupgap=0.15,
     barcornerradius=6,
-    yaxis_rangemode="tozero"
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+
+ratios_valides = df_comparaison["ratio_propositions"].dropna()
+if not ratios_valides.empty:
+    min_r = float(ratios_valides.min())
+    max_r = float(ratios_valides.max())
+    if min_r >= 35 and max_r <= 42:
+        fig_propositions.update_yaxes(range=[35, 42], ticksuffix=" %")
+    else:
+        fig_propositions.update_yaxes(
+            range=[max(0.0, min_r - 3.0), min(100.0, max_r + 3.0)],
+            ticksuffix=" %",
+        )
 
 fig_propositions.update_traces(
     texttemplate="%{text:.2f} %",
@@ -606,6 +619,7 @@ fig_propositions.update_traces(
 )
 
 st.plotly_chart(fig_propositions)
+st.caption("Échelle verticale zoomée pour mieux visualiser les écarts entre académies et sessions.")
 
 # Interprétation dynamique
 df_ratio_valide = df_comparaison.dropna(
