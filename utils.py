@@ -48,8 +48,8 @@ else:
         load_dotenv(fallback_env)
 
 # Chemins vers les fichiers CSV (fallback local si Snowflake est indisponible)
-BAC_CSV_PATH = PROJECT_ROOT / "1 - Data's" / "staging" / "bac_silver.csv"
-PCS_CSV_PATH = PROJECT_ROOT / "1 - Data's" / "staging" / "parcoursup_silver.csv"
+BAC_CSV_PATH = PROJECT_ROOT / "1 - Data" / "staging" / "bac_silver.csv"
+PCS_CSV_PATH = PROJECT_ROOT / "1 - Data" / "staging" / "parcoursup_silver.csv"
 
 SQL_BAC = """
 SELECT *
@@ -116,7 +116,7 @@ def charger_donnees():
         if BAC_CSV_PATH.exists() and PCS_CSV_PATH.exists():
             df_bac = pd.read_csv(BAC_CSV_PATH, sep=";")
             df_pcs = pd.read_csv(PCS_CSV_PATH, sep=";")
-            mode = "CSV locaux (fallback 1 - Data's/staging)"
+            mode = "CSV locaux (fallback 1 - Data/staging)"
         else:
             raise
 

@@ -1,3 +1,4 @@
+
 # ============================================================
 # PAGE 3 - OFFRE ET DEMANDE
 # ============================================================
@@ -23,13 +24,38 @@ academie = st.session_state["academie"]
 # ============================================================
 # PRÉSENTATION DE LA PAGE
 # ============================================================
+from pathlib import Path
 
+image_offre = (
+    Path(__file__).resolve().parents[1]
+    / "6 - Images"
+    / "offre_demande.jpg"
+)
+
+if image_offre.is_file():
+    st.image(str(image_offre), use_container_width=True)
+    from pathlib import Path
+
+image_offre = (
+    Path(__file__).resolve().parents[1]
+    / "6 - Images"
+    / "offre_demande.jpg"
+)
+
+if image_offre.is_file():
+    st.image(str(image_offre), width="stretch")
 st.title("Offre et demande")
 
+st.header("Quand les ambitions rencontrent les places disponibles")
+
 st.markdown(
-    "Analyse des capacités d'accueil, de la demande et de la "
-    "tension des formations Parcoursup dans les académies "
-    "de Lille et d'Amiens pour les sessions 2024 et 2025."
+    "Chaque année, les candidats formulent leurs vœux "
+    "pour construire leur avenir. Mais les capacités "
+    "d'accueil répondent-elles à leurs aspirations ?"
+)
+
+st.caption(
+    "Académies de Lille et d'Amiens · Sessions 2024 et 2025"
 )
 
 st.divider()
@@ -81,32 +107,79 @@ else:
 # AFFICHAGE DES INDICATEURS CLÉS
 # ============================================================
 
-st.subheader("Les chiffres clés")
+st.subheader("L'offre et la demande en quatre chiffres")
+
+st.caption(
+    "Les indicateurs évoluent selon les filtres sélectionnés."
+)
+
+def carte_kpi(titre, valeur, icone, couleur):
+    st.html(f"""
+        <div style="
+            background-color: {couleur};
+            border: 1px solid #CDD5DC;
+            border-radius: 16px;
+            padding: 22px;
+            min-height: 180px;
+            color: #203E48;
+        ">
+            <div style="font-size: 30px;">
+                {icone}
+            </div>
+
+            <div style="
+                font-size: 15px;
+                font-weight: 600;
+                margin-top: 15px;
+            ">
+                {titre}
+            </div>
+
+            <div style="
+                font-size: 30px;
+                font-weight: 700;
+                margin-top: 20px;
+            ">
+                {valeur}
+            </div>
+        </div>
+    """)
+
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric(
-    "Offres de formation",
-    f"{nb_formations:,}".replace(",", " ")
-)
+with col1:
+    carte_kpi(
+        "Offres de formation",
+        f"{nb_formations:,}".replace(",", " "),
+        "📚",
+        "#EDE8F2"
+    )
 
-col2.metric(
-    "Places disponibles",
-    f"{nb_places:,}".replace(",", " ")
-)
+with col2:
+    carte_kpi(
+        "Places disponibles",
+        f"{nb_places:,}".replace(",", " "),
+        "🏛️",
+        "#E4ECE9"
+    )
 
-col3.metric(
-    "Vœux formulés",
-    f"{nb_voeux:,}".replace(",", " ")
-)
+with col3:
+    carte_kpi(
+        "Vœux formulés",
+        f"{nb_voeux:,}".replace(",", " "),
+        "📋",
+        "#E4ECEE"
+    )
 
-if taux_tension is not None:
-    col4.metric(
+with col4:
+    carte_kpi(
         "Vœux par place",
         f"{taux_tension:.2f}".replace(".", ",")
+        if taux_tension is not None else "N/A",
+        "🎯",
+        "#E4E8ED"
     )
-else:
-    col4.metric("Vœux par place", "N/A")
 
 st.caption(
     "Le nombre de vœux ne correspond pas au nombre "
@@ -118,7 +191,14 @@ st.caption(
 # ============================================================
 
 st.divider()
-st.subheader("Évolution des capacités d'accueil")
+
+st.subheader("Combien de places pour les étudiants de demain ?")
+
+st.markdown(
+    "Avant d'explorer les choix des candidats, "
+    "observons comment évoluent les capacités d'accueil "
+    "des formations de notre territoire."
+)
 
 df_evolution_pcs = df_pcs.groupby("session")[
     ["capa_fin", "voe_tot"]
@@ -159,19 +239,28 @@ meilleure_capacite = df_evolution_pcs.loc[
     df_evolution_pcs["capa_fin"].idxmax()
 ]
 
-st.markdown(
+st.info(
+    f"💡 **Ce qu'il faut retenir :** "
     f"La capacité d'accueil la plus élevée sur le périmètre "
     f"sélectionné est observée en "
     f"**{meilleure_capacite['session']}**, avec "
     f"**{meilleure_capacite['capa_fin']:,.0f} places**."
     .replace(",", " ")
 )
+
 # ============================================================
 # GRAPHIQUE 2 - ÉVOLUTION DU NOMBRE DE VŒUX
 # ============================================================
 
 st.divider()
-st.subheader("Évolution du nombre de vœux")
+
+st.subheader("Des ambitions qui évoluent")
+
+st.markdown(
+    "Les choix d'orientation évoluent-ils d'une année "
+    "à l'autre ? Observons la dynamique de la demande "
+    "à travers le nombre de vœux formulés."
+)
 
 fig_voeux = px.bar(
     df_evolution_pcs,
@@ -212,16 +301,25 @@ if len(df_evolution_pcs) == 2:
             / voeux_depart * 100
         )
 
-        st.markdown(
+        st.info(
+            f"💡 **Ce qu'il faut retenir :** "
             f"Entre les deux sessions, le nombre de vœux "
             f"évolue de **{variation:+.2f} %**."
         )
+
 # ============================================================
 # GRAPHIQUE 3 - TOP 10 DES FORMATIONS LES PLUS DEMANDÉES
 # ============================================================
 
 st.divider()
-st.subheader("Les 10 formations les plus demandées")
+
+st.subheader("Les formations qui attirent le plus")
+
+st.markdown(
+    "Quelles formations suscitent le plus d'intérêt ? "
+    "Découvrons les dix formations qui concentrent "
+    "le plus grand nombre de vœux sur le périmètre sélectionné."
+)
 
 df_top_voeux = (
     df_pcs.groupby("lib_for_voe_ins")["voe_tot"]
@@ -261,18 +359,28 @@ st.plotly_chart(fig_top_voeux)
 if not df_top_voeux.empty:
     formation_top = df_top_voeux.iloc[-1]
 
-    st.markdown(
+    st.info(
+        f"💡 **Ce qu'il faut retenir :** "
         f"La formation la plus demandée sur le périmètre "
         f"sélectionné est **{formation_top['lib_for_voe_ins']}**, "
         f"avec **{formation_top['voe_tot']:,.0f} vœux**."
         .replace(",", " ")
     )
+
 # ============================================================
 # GRAPHIQUE 4 - TOP 10 DES FORMATIONS LES PLUS EN TENSION
 # ============================================================
 
 st.divider()
-st.subheader("Les 10 formations les plus en tension")
+
+st.subheader("Beaucoup de vœux, peu de places")
+
+st.markdown(
+    "Une formation très demandée n'est pas nécessairement "
+    "la plus en tension. Pour mieux comprendre la pression "
+    "sur les formations, comparons le nombre de vœux "
+    "au nombre de places disponibles."
+)
 
 df_top_tension = df_tension.groupby("lib_for_voe_ins")[
     ["capa_fin", "voe_tot"]
@@ -319,7 +427,8 @@ st.plotly_chart(fig_top_tension)
 if not df_top_tension.empty:
     formation_tension = df_top_tension.iloc[-1]
 
-    st.markdown(
+    st.info(
+        f"💡 **Ce qu'il faut retenir :** "
         f"La formation présentant la tension la plus élevée "
         f"est **{formation_tension['lib_for_voe_ins']}**, "
         f"avec **{formation_tension['tension']:.2f} "
@@ -331,15 +440,25 @@ st.caption(
     "par rapport à la capacité d'accueil. Elle ne constitue "
     "pas une probabilité individuelle d'admission."
 )
+
 # ============================================================
 # GRAPHIQUE 5 - RELATION ENTRE CAPACITÉ ET DEMANDE
 # ============================================================
 
 st.divider()
-st.subheader("Relation entre capacité d'accueil et demande")
+
+st.subheader("L'offre répond-elle à la demande ?")
+
+st.markdown(
+    "Mettons maintenant en relation les capacités d'accueil "
+    "et les vœux formulés pour identifier les offres "
+    "présentant les déséquilibres les plus marqués."
+)
+
 df_tension["academie"] = (
     df_tension["acad_mies"].str.strip().str.title()
 )
+
 fig_relation = px.scatter(
     df_tension,
     x="capa_fin",
@@ -368,11 +487,35 @@ fig_relation.update_layout(
 
 st.plotly_chart(fig_relation)
 
-st.markdown(
+st.info(
+    "💡 **Comment lire ce graphique ?** "
     "Chaque point représente une offre de formation pour "
     "une session donnée. Ce graphique permet de repérer "
     "les offres dont la demande est particulièrement "
-    "importante au regard de leur capacité d'accueil."
+    "importante au regard de leur capacité d'accueil. "
+    "Survolez les points pour découvrir les formations."
+)
+
+# ============================================================
+# PERSPECTIVES MÉTIER
+# ============================================================
+
+st.divider()
+
+st.subheader("Des données à la décision")
+
+st.markdown(
+    "L'analyse de l'offre et de la demande permet "
+    "d'identifier les formations sous tension et "
+    "d'alimenter la réflexion sur l'adaptation des "
+    "capacités d'accueil aux besoins du territoire."
+)
+
+st.markdown(
+    "**Pistes de réflexion :**\n"
+    "- Examiner les capacités des formations les plus en tension.\n"
+    "- Adapter l'information et l'accompagnement à l'orientation.\n"
+    "- Suivre l'évolution des besoins à chaque nouvelle session."
 )
 
 st.divider()

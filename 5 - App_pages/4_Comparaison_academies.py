@@ -1,67 +1,79 @@
+
 # ============================================================
 # PAGE 4 - COMPARAISON DES ACADÉMIES
 # ============================================================
 
-# Importation des bibliothèques
 import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
 
-# Importation des couleurs communes
+from pathlib import Path
 from utils import COULEURS_ACADEMIES, COULEURS_ANNEES
+
 
 # ============================================================
 # RÉCUPÉRATION DES DONNÉES
 # ============================================================
 
-# Utilisation des données non filtrées par académie
-# afin de conserver Lille et Amiens pour la comparaison
+# Conservation des deux académies pour la comparaison
 df_pcs = st.session_state["df_pcs"].copy()
 
 annee = st.session_state["annee"]
 
-# Harmonisation des noms des académies
 df_pcs["academie"] = (
     df_pcs["acad_mies"].str.strip().str.title()
 )
 
 df_pcs["session"] = df_pcs["session"].astype(str)
 
+
 # ============================================================
 # PRÉSENTATION DE LA PAGE
 # ============================================================
 
-st.title("Comparaison des académies")
+image_academies = (
+    Path(__file__).resolve().parents[1]
+    / "6 - Images"
+    / "academies.jpg"
+)
+
+if image_academies.is_file():
+    st.image(str(image_academies), use_container_width=True)
+
+st.title("Un territoire, deux réalités")
 
 st.markdown(
-    "Comparaison des académies de Lille et d'Amiens "
-    "en matière de capacités d'accueil, de demande, "
-    "de tension et de propositions d'admission."
+    "Lille et Amiens : deux académies confrontées aux mêmes "
+    "enjeux, mais à des dynamiques différentes. "
+    "Explorons les capacités d'accueil, les choix des candidats "
+    "et les différences d'accès à l'enseignement supérieur."
+)
+
+st.caption(
+    "Académies de Lille et d'Amiens · Sessions 2024 et 2025"
 )
 
 st.info(
-    "Cette page conserve les deux académies afin de "
-    "permettre leur comparaison. Le filtre global "
-    "par académie n'est pas appliqué ici."
+    "Cette page conserve volontairement les deux académies "
+    "afin de permettre leur comparaison. "
+    "Le filtre global par académie n'est pas appliqué ici."
 )
 
 st.divider()
+
 
 # ============================================================
 # FILTRES
 # ============================================================
 
-# Application du filtre année
 if str(annee) in ["2024", "2025"]:
     df_pcs = df_pcs[df_pcs["session"] == str(annee)]
 
-# Conservation des deux académies étudiées
 df_pcs = df_pcs[
     df_pcs["academie"].isin(["Lille", "Amiens"])
 ].copy()
 
-# Filtre spécifique par formation
 formations = sorted(
     df_pcs["lib_for_voe_ins"].dropna().unique()
 )
@@ -80,11 +92,11 @@ if df_pcs.empty:
     st.warning("Aucune donnée pour les filtres sélectionnés.")
     st.stop()
 
+
 # ============================================================
 # CALCUL DES PROPOSITIONS D'ADMISSION
 # ============================================================
 
-# Addition des propositions par type de baccalauréat
 # Les boursiers sont déjà inclus dans les effectifs totaux
 df_pcs["nb_propositions"] = (
     df_pcs["prop_tot_bg"]
@@ -92,6 +104,7 @@ df_pcs["nb_propositions"] = (
     + df_pcs["prop_tot_bp"]
     + df_pcs["prop_tot_at"]
 )
+
 
 # ============================================================
 # CALCUL DES INDICATEURS PAR ACADÉMIE
@@ -103,8 +116,7 @@ df_comparaison = df_pcs.groupby(
     ["capa_fin", "voe_tot", "nb_propositions"]
 ].sum().reset_index()
 
-# Exclusion des capacités nulles ou égales à zéro
-# uniquement pour le calcul de la tension
+# Exclusion des capacités non positives pour la tension
 df_tension = df_pcs[
     df_pcs["capa_fin"] > 0
 ].copy()
@@ -120,24 +132,141 @@ df_tension_academie["tension"] = (
     / df_tension_academie["capa_fin"]
 ).round(2)
 
-# Calcul du ratio propositions / vœux
 df_comparaison["ratio_propositions"] = (
     df_comparaison["nb_propositions"]
     / df_comparaison["voe_tot"].replace(0, np.nan)
     * 100
 ).round(2)
 
+
 # ============================================================
-# AFFICHAGE DES INDICATEURS CLÉS
+# FONCTIONS D'AFFICHAGE
 # ============================================================
 
-st.subheader("Les chiffres clés par académie")
+def format_nombre(valeur):
+    return f"{valeur:,.0f}".replace(",", " ")
+
+
+def format_decimal(valeur):
+    if valeur is None or pd.isna(valeur):
+        return "N/A"
+
+    return f"{valeur:.2f}".replace(".", ",")
+
+
+def carte_kpi(titre, valeur, icone, couleur):
+
+    st.html(f"""
+        <div style="
+            background-color: {couleur};
+            border: 1px solid #CBD5DB;
+            border-radius: 14px;
+            padding: 18px;
+            min-height: 145px;
+            color: #203E48;
+        ">
+            <div style="font-size: 25px;">
+                {icone}
+            </div>
+
+            <div style="
+                font-size: 14px;
+                font-weight: 500;
+                min-height: 42px;
+                margin-top: 8px;
+            ">
+                {titre}
+            </div>
+
+            <div style="
+                font-size: 28px;
+                font-weight: 700;
+            ">
+                {valeur}
+            </div>
+        </div>
+    """)
+
+
+def panneau_academie(nom, couleur, fond, indicateurs):
+
+    lignes = ""
+
+    for titre, valeur, icone in indicateurs:
+
+        lignes += f"""
+            <div style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+                padding: 16px 0;
+                border-bottom: 1px solid #CBD5DB;
+            ">
+                <div style="
+                    font-size: 15px;
+                    color: #24343D;
+                ">
+                    {icone} {titre}
+                </div>
+
+                <div style="
+                    font-size: 25px;
+                    font-weight: 700;
+                    color: {couleur};
+                    white-space: nowrap;
+                ">
+                    {valeur}
+                </div>
+            </div>
+        """
+
+    st.html(f"""
+        <div style="
+            background-color: {fond};
+            border: 1px solid #CBD5DB;
+            border-radius: 16px;
+            overflow: hidden;
+        ">
+            <div style="
+                background-color: {couleur};
+                color: white;
+                padding: 20px;
+                text-align: center;
+                font-size: 28px;
+                font-weight: 700;
+            ">
+                Académie de {nom}
+            </div>
+
+            <div style="padding: 10px 24px 24px;">
+                {lignes}
+            </div>
+        </div>
+    """)
+
+
+# ============================================================
+# INDICATEURS CLÉS PAR ACADÉMIE
+# ============================================================
+
+st.subheader("Lille et Amiens face à face")
+
+st.markdown(
+    "Deux territoires, cinq indicateurs pour comprendre "
+    "leurs différences."
+)
+
+st.caption(
+    "Les indicateurs évoluent selon l'année "
+    "et la formation sélectionnées."
+)
 
 col_lille, col_amiens = st.columns(2)
 
-for nom_academie, colonne in [
-    ("Lille", col_lille),
-    ("Amiens", col_amiens)
+for nom_academie, colonne, fond in [
+    ("Lille", col_lille, "#E4ECEE"),
+    ("Amiens", col_amiens, "#EDE8F2")
 ]:
 
     df_academie = df_pcs[
@@ -168,34 +297,53 @@ for nom_academie, colonne in [
     else:
         ratio = None
 
+    ratio_affiche = (
+        f"{format_decimal(ratio)} %"
+        if ratio is not None
+        else "N/A"
+    )
+
+    indicateurs = [
+        (
+            "Offres de formation",
+            format_nombre(nb_offres),
+            "📚"
+        ),
+        (
+            "Places disponibles",
+            format_nombre(nb_places),
+            "🏛️"
+        ),
+        (
+            "Vœux formulés",
+            format_nombre(nb_voeux),
+            "📋"
+        ),
+        (
+            "Vœux par place",
+            format_decimal(tension),
+            "🎯"
+        ),
+        (
+            "Ratio propositions / vœux",
+            ratio_affiche,
+            "✉️"
+        )
+    ]
+
     with colonne:
 
-        st.subheader(nom_academie)
-
-        st.metric(
-            "Offres de formation",
-            f"{nb_offres:,}".replace(",", " ")
+        panneau_academie(
+            nom_academie,
+            COULEURS_ACADEMIES[nom_academie],
+            fond,
+            indicateurs
         )
 
-        st.metric(
-            "Places disponibles",
-            f"{nb_places:,}".replace(",", " ")
-        )
-
-        st.metric(
-            "Vœux formulés",
-            f"{nb_voeux:,}".replace(",", " ")
-        )
-
-        st.metric(
-            "Vœux par place",
-            f"{tension:.2f}" if tension is not None else "N/A"
-        )
-
-        st.metric(
-            "Ratio propositions / vœux",
-            f"{ratio:.2f} %" if ratio is not None else "N/A"
-        )
+        if df_academie.empty:
+            st.caption(
+                "Aucune offre sur le périmètre sélectionné."
+            )
 
 st.caption(
     "Les vœux ne représentent pas des candidats uniques. "
@@ -203,12 +351,19 @@ st.caption(
     "une probabilité individuelle d'admission."
 )
 
+
 # ============================================================
 # GRAPHIQUE 1 - CAPACITÉS D'ACCUEIL
 # ============================================================
 
 st.divider()
-st.subheader("Capacités d'accueil par académie")
+
+st.subheader("Où se concentrent les places ?")
+
+st.markdown(
+    "Commençons par observer les capacités d'accueil "
+    "des formations dans les deux académies."
+)
 
 fig_capacite = px.bar(
     df_comparaison,
@@ -247,26 +402,45 @@ if len(df_capacite_totale) == 2:
 
     academie_max = df_capacite_totale.idxmax()
     capacite_max = df_capacite_totale.max()
+
     ecart = (
         df_capacite_totale.max()
         - df_capacite_totale.min()
     )
 
-    st.markdown(
-        f"L'académie de **{academie_max}** dispose "
-        f"de la capacité d'accueil la plus élevée, "
-        f"avec **{capacite_max:,.0f} places** et un "
-        f"écart de **{ecart:,.0f} places** avec "
-        f"l'autre académie."
-        .replace(",", " ")
-    )
+    if ecart == 0:
+
+        st.info(
+            "💡 **Ce qu'il faut retenir :** "
+            "Les deux académies disposent de la même "
+            "capacité d'accueil sur le périmètre sélectionné."
+        )
+
+    else:
+
+        st.info(
+            f"💡 **Ce qu'il faut retenir :** "
+            f"L'académie de **{academie_max}** dispose "
+            f"de la capacité d'accueil la plus élevée, "
+            f"avec **{format_nombre(capacite_max)} places** "
+            f"et un écart de **{format_nombre(ecart)} places** "
+            f"avec l'autre académie."
+        )
+
 
 # ============================================================
 # GRAPHIQUE 2 - NOMBRE DE VŒUX
 # ============================================================
 
 st.divider()
-st.subheader("Nombre de vœux par académie")
+
+st.subheader("Quels territoires attirent le plus de vœux ?")
+
+st.markdown(
+    "Au-delà du nombre de places proposées, "
+    "observons comment se répartissent les vœux "
+    "formulés par les candidats."
+)
 
 fig_voeux = px.bar(
     df_comparaison,
@@ -306,20 +480,38 @@ if len(df_voeux_totaux) == 2:
     academie_max = df_voeux_totaux.idxmax()
     voeux_max = df_voeux_totaux.max()
 
-    st.markdown(
-        f"L'académie de **{academie_max}** concentre "
-        f"le plus grand nombre de vœux, avec "
-        f"**{voeux_max:,.0f} vœux** sur le périmètre "
-        f"sélectionné."
-        .replace(",", " ")
-    )
+    if df_voeux_totaux.nunique() == 1:
+
+        st.info(
+            "💡 **Ce qu'il faut retenir :** "
+            "Les deux académies enregistrent le même "
+            "nombre de vœux sur le périmètre sélectionné."
+        )
+
+    else:
+
+        st.info(
+            f"💡 **Ce qu'il faut retenir :** "
+            f"L'académie de **{academie_max}** concentre "
+            f"le plus grand nombre de vœux, avec "
+            f"**{format_nombre(voeux_max)} vœux** "
+            f"sur le périmètre sélectionné."
+        )
+
 
 # ============================================================
 # GRAPHIQUE 3 - COMPARAISON DE LA TENSION
 # ============================================================
 
 st.divider()
-st.subheader("Tension des formations par académie")
+
+st.subheader("Où la pression est-elle la plus forte ?")
+
+st.markdown(
+    "Disposer de davantage de places ne signifie pas "
+    "nécessairement que la pression est moins importante. "
+    "Comparons le nombre de vœux par place."
+)
 
 fig_tension = px.bar(
     df_tension_academie,
@@ -356,12 +548,13 @@ if not df_tension_academie.empty:
         df_tension_academie["tension"].idxmax()
     ]
 
-    st.markdown(
-        f"La tension la plus élevée est observée "
-        f"dans l'académie de "
-        f"**{tension_max['academie']}**, en "
-        f"{tension_max['session']}, avec "
-        f"**{tension_max['tension']:.2f} vœux par place**."
+    st.info(
+        f"💡 **Ce qu'il faut retenir :** "
+        f"La tension maximale observée est de "
+        f"**{format_decimal(tension_max['tension'])} "
+        f"vœux par place**, notamment dans l'académie de "
+        f"**{tension_max['academie']}**, "
+        f"en {tension_max['session']}."
     )
 
 st.caption(
@@ -370,12 +563,20 @@ st.caption(
     "sans capacité positive sont exclues."
 )
 
+
 # ============================================================
 # GRAPHIQUE 4 - RATIO PROPOSITIONS / VŒUX
 # ============================================================
 
 st.divider()
-st.subheader("Ratio propositions / vœux par académie")
+
+st.subheader("Des propositions d'admission différentes ?")
+
+st.markdown(
+    "Après avoir étudié l'offre et la demande, "
+    "comparons le volume de propositions d'admission "
+    "rapporté au nombre de vœux formulés."
+)
 
 fig_propositions = px.bar(
     df_comparaison,
@@ -417,12 +618,13 @@ if not df_ratio_valide.empty:
         df_ratio_valide["ratio_propositions"].idxmax()
     ]
 
-    st.markdown(
-        f"Le ratio propositions/vœux le plus élevé "
-        f"est observé dans l'académie de "
-        f"**{ratio_max['academie']}**, en "
-        f"{ratio_max['session']}, avec "
-        f"**{ratio_max['ratio_propositions']:.2f} %**."
+    st.info(
+        f"💡 **Ce qu'il faut retenir :** "
+        f"Le ratio propositions/vœux maximal est de "
+        f"**{format_decimal(ratio_max['ratio_propositions'])} %**, "
+        f"notamment dans l'académie de "
+        f"**{ratio_max['academie']}**, "
+        f"en {ratio_max['session']}."
     )
 
 st.caption(
@@ -431,12 +633,20 @@ st.caption(
     "d'obtenir une proposition."
 )
 
+
 # ============================================================
 # GRAPHIQUE 5 - COMPARAISON DES FORMATIONS COMMUNES
 # ============================================================
 
 st.divider()
-st.subheader("Comparaison des formations de même intitulé")
+
+st.subheader("Même formation, mêmes perspectives ?")
+
+st.markdown(
+    "Allons plus loin en comparant les formations "
+    "de même intitulé présentes dans les deux académies. "
+    "Leurs ratios de propositions sont-ils similaires ?"
+)
 
 df_formations = df_pcs.groupby(
     ["lib_for_voe_ins", "academie"]
@@ -450,8 +660,7 @@ df_formations["ratio_propositions"] = (
     * 100
 )
 
-# Transformation du tableau :
-# une colonne pour Lille et une colonne pour Amiens
+# Une colonne pour Lille et une colonne pour Amiens
 df_formations_communes = df_formations.pivot(
     index="lib_for_voe_ins",
     columns="academie",
@@ -470,7 +679,7 @@ if {"Lille", "Amiens"}.issubset(
 
     if not df_formations_communes.empty:
 
-        # Calcul de l'écart en points de pourcentage
+        # Écart en points de pourcentage
         df_formations_communes["ecart"] = (
             df_formations_communes["Lille"]
             - df_formations_communes["Amiens"]
@@ -494,12 +703,44 @@ if {"Lille", "Amiens"}.issubset(
             df_formations_communes["ecart"] == 0
         ).sum()
 
+        # Cartes KPI
         col1, col2, col3, col4 = st.columns(4)
 
-        col1.metric("Intitulés comparables", nb_communes)
-        col2.metric("Ratio supérieur à Lille", nb_lille)
-        col3.metric("Ratio supérieur à Amiens", nb_amiens)
-        col4.metric("Égalité", nb_egalite)
+        with col1:
+
+            carte_kpi(
+                "Intitulés comparables",
+                format_nombre(nb_communes),
+                "📚",
+                "#E4E8ED"
+            )
+
+        with col2:
+
+            carte_kpi(
+                "Ratio supérieur à Lille",
+                format_nombre(nb_lille),
+                "📍",
+                "#E4ECEE"
+            )
+
+        with col3:
+
+            carte_kpi(
+                "Ratio supérieur à Amiens",
+                format_nombre(nb_amiens),
+                "📍",
+                "#EDE8F2"
+            )
+
+        with col4:
+
+            carte_kpi(
+                "Égalité",
+                format_nombre(nb_egalite),
+                "⚖️",
+                "#E4ECE9"
+            )
 
         # Sélection des dix écarts les plus importants
         df_top_ecarts = (
@@ -557,32 +798,37 @@ if {"Lille", "Amiens"}.issubset(
 
         st.plotly_chart(fig_ecarts)
 
-        st.markdown(
-            f"Parmi les **{nb_communes} intitulés "
-            f"comparables**, {nb_lille} présentent "
-            f"un ratio supérieur à Lille, "
-            f"{nb_amiens} un ratio supérieur à Amiens "
-            f"et {nb_egalite} un ratio identique "
-            f"à deux décimales près."
+        st.info(
+            f"💡 **Ce qu'il faut retenir :** "
+            f"Parmi les **{nb_communes} intitulés comparables**, "
+            f"**{nb_lille}** présentent un ratio supérieur "
+            f"à Lille, **{nb_amiens}** un ratio supérieur "
+            f"à Amiens et **{nb_egalite}** un ratio "
+            f"identique à deux décimales près."
         )
 
     else:
+
         st.info(
             "Aucune formation commune avec un ratio "
             "calculable dans les deux académies."
         )
 
 else:
+
     st.info(
         "La formation sélectionnée n'est pas proposée "
         "dans les deux académies sur ce périmètre."
     )
+
 
 # ============================================================
 # PRÉCISIONS MÉTHODOLOGIQUES
 # ============================================================
 
 st.divider()
+
+st.subheader("Comprendre les limites de la comparaison")
 
 st.caption(
     "Les formations sont comparées à partir de leur "
