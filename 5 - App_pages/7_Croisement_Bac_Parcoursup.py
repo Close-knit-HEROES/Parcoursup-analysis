@@ -59,8 +59,11 @@ def _appliquer_charte_plotly(fig, is_pct: bool = False):
     fig.update_layout(
         font=dict(family="Arial, sans-serif", color=GRIS_FONCE, size=13),
         title_font=dict(family="Arial, sans-serif", color=GRIS_ARDOISE, size=16),
+        title_y=0.96,
+        title_yanchor="top",
+        title_pad=dict(b=20),
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor=BLANC,
+        plot_bgcolor="rgba(0,0,0,0)",
         separators=", ",
         bargap=0.35,
         bargroupgap=0.15,
@@ -68,12 +71,12 @@ def _appliquer_charte_plotly(fig, is_pct: bool = False):
         legend=dict(
             orientation="h",
             yanchor="bottom",
-            y=1.02,
+            y=1.03,
             xanchor="right",
             x=1,
             font=dict(color=GRIS_FONCE),
         ),
-        margin=dict(t=70, b=40, l=40, r=20),
+        margin=dict(t=105, b=40, l=40, r=20),
     )
     fig.update_xaxes(type="category", showgrid=False, linecolor=GRIS_PERLE, tickfont=dict(color=GRIS_FONCE))
     yaxis_kwargs = dict(gridcolor=GRIS_PERLE, zerolinecolor=GRIS_PLUME, tickfont=dict(color=GRIS_FONCE))
@@ -810,17 +813,16 @@ k1, k2, k3, k4 = st.columns(4)
 with k1:
     carte_kpi(
         "Bacheliers admis",
-        _fmt_int(nb_bacheliers),
+        f"{_fmt_int(nb_bacheliers)} Réussite : {_fmt_pct(taux_reussite_bac)}",
         "🎓",
         "#EDE8F2",
-        f"Réussite : {_fmt_pct(taux_reussite_bac)}"
     )
 
 with k2:
     carte_kpi(
         "Places disponibles",
         _fmt_int(capa_totale),
-        "🏛️",
+        "🏛️", 
         "#E4ECE9"
     )
 
@@ -908,62 +910,65 @@ if len(df_q1_view) > 1:
 
 df_q1_table = pd.DataFrame(lignes_q1)
 
-col_q1_g1, col_q1_g2 = st.columns(2)
+df_q1_evol = df_q1_table.melt(
+    id_vars="Académie",
+    value_vars=["Évolution bacheliers (%)", "Évolution capacités (%)", "Évolution vœux (%)"],
+    var_name="Indicateur",
+    value_name="Évolution (%)",
+)
+df_q1_evol["Indicateur"] = df_q1_evol["Indicateur"].map(
+    {
+        "Évolution bacheliers (%)": "Bacheliers admis",
+        "Évolution capacités (%)": "Capacités Parcoursup",
+        "Évolution vœux (%)": "Vœux Parcoursup",
+    }
+)
+fig_q1_evol = px.bar(
+    df_q1_evol,
+    x="Académie",
+    y="Évolution (%)",
+    color="Indicateur",
+    barmode="group",
+    text_auto=".2f",
+    color_discrete_map=COULEURS_SOURCES,
+    title="Variation 2024 → 2025 : Bacheliers, Capacités et Vœux (%)",
+)
+fig_q1_evol.add_hline(y=0, line_dash="dash", line_color=GRIS_PLUME)
+fig_q1_evol.update_traces(texttemplate="%{y:+.2f} %", textposition="outside")
+fig_q1_evol.update_layout(legend_title_text="")
+_appliquer_charte_plotly(fig_q1_evol, is_pct=True)
+st.plotly_chart(fig_q1_evol, width="stretch")
 
-with col_q1_g1:
-    df_q1_evol = df_q1_table.melt(
-        id_vars="Académie",
-        value_vars=["Évolution bacheliers (%)", "Évolution capacités (%)", "Évolution vœux (%)"],
-        var_name="Indicateur",
-        value_name="Évolution (%)",
-    )
-    df_q1_evol["Indicateur"] = df_q1_evol["Indicateur"].map(
-        {
-            "Évolution bacheliers (%)": "Bacheliers admis",
-            "Évolution capacités (%)": "Capacités Parcoursup",
-            "Évolution vœux (%)": "Vœux Parcoursup",
-        }
-    )
-    fig_q1_evol = px.bar(
-        df_q1_evol,
-        x="Académie",
-        y="Évolution (%)",
-        color="Indicateur",
-        barmode="group",
-        text_auto=".2f",
-        color_discrete_map=COULEURS_SOURCES,
-        title="Variation 2024 → 2025 : Bacheliers, Capacités et Vœux (%)",
-    )
-    fig_q1_evol.add_hline(y=0, line_dash="dash", line_color=GRIS_PLUME)
-    fig_q1_evol.update_traces(texttemplate="%{y:+.2f} %", textposition="outside")
-    fig_q1_evol.update_layout(legend_title_text="")
-    _appliquer_charte_plotly(fig_q1_evol, is_pct=True)
-    st.plotly_chart(fig_q1_evol, width="stretch")
-
-with col_q1_g2:
-    df_vol = pd.DataFrame(
-        [
-            {"Session": "2024", "Indicateur": "Bacheliers admis", "Volume": df_q1_view["bacheliers_2024"].sum()},
-            {"Session": "2025", "Indicateur": "Bacheliers admis", "Volume": df_q1_view["bacheliers_2025"].sum()},
-            {"Session": "2024", "Indicateur": "Capacités Parcoursup", "Volume": df_q1_view["capa_pcs_2024"].sum()},
-            {"Session": "2025", "Indicateur": "Capacités Parcoursup", "Volume": df_q1_view["capa_pcs_2025"].sum()},
-        ]
-    )
-    fig_q1_vol = px.bar(
-        df_vol,
-        x="Indicateur",
-        y="Volume",
-        color="Session",
-        barmode="group",
-        text_auto=True,
-        color_discrete_map=COULEURS_ANNEES,
-        title=f"Volumes 2024 vs 2025 ({academie})",
-        labels={"Indicateur": "", "Volume": "Effectif / Places", "Session": "Session"},
-    )
-    fig_q1_vol.update_traces(texttemplate="%{y:,.0f}", textposition="outside")
-    fig_q1_vol.update_layout(legend_title_text="")
-    _appliquer_charte_plotly(fig_q1_vol)
-    st.plotly_chart(fig_q1_vol, width="stretch")
+df_vol = pd.DataFrame(
+    [
+        {"Session": "2024", "Indicateur": "Bacheliers admis", "Volume": df_q1_view["bacheliers_2024"].sum()},
+        {"Session": "2025", "Indicateur": "Bacheliers admis", "Volume": df_q1_view["bacheliers_2025"].sum()},
+        {"Session": "2024", "Indicateur": "Capacités Parcoursup", "Volume": df_q1_view["capa_pcs_2024"].sum()},
+        {"Session": "2025", "Indicateur": "Capacités Parcoursup", "Volume": df_q1_view["capa_pcs_2025"].sum()},
+    ]
+)
+fig_q1_vol = px.bar(
+    df_vol,
+    x="Indicateur",
+    y="Volume",
+    color="Session",
+    barmode="group",
+    text_auto=True,
+    color_discrete_map=COULEURS_ANNEES,
+    title=f"Volumes 2024 vs 2025 ({academie})",
+    labels={"Indicateur": "", "Volume": "Effectif / Places", "Session": "Session"},
+)
+fig_q1_vol.update_traces(texttemplate="%{y:,.0f}", textposition="outside")
+fig_q1_vol.update_layout(legend_title_text="")
+_appliquer_charte_plotly(fig_q1_vol)
+min_q1_v = float(df_vol["Volume"].min())
+max_q1_v = float(df_vol["Volume"].max())
+if max_q1_v > 0:
+    if min_q1_v >= 60_000 and max_q1_v <= 77_000:
+        fig_q1_vol.update_yaxes(range=[60_000, 77_000])
+    else:
+        fig_q1_vol.update_yaxes(range=[max(0.0, min_q1_v * 0.85), max_q1_v * 1.08])
+st.plotly_chart(fig_q1_vol, width="stretch")
 
 st.dataframe(df_q1_table, width="stretch", hide_index=True)
 
@@ -1032,53 +1037,49 @@ for v in ORDRE_VOIES:
 
 df_q2_table = pd.DataFrame(lignes_q2)
 
-col_q2_g1, col_q2_g2 = st.columns(2)
+df_q2_melt = df_q2_table.melt(
+    id_vars="Voie",
+    value_vars=["Part au Bac (%)", "Part admis Parcoursup (%)"],
+    var_name="Source",
+    value_name="Part (%)",
+)
+df_q2_melt["Source"] = df_q2_melt["Source"].map(
+    {
+        "Part au Bac (%)": "Baccalauréat (bacheliers)",
+        "Part admis Parcoursup (%)": "Parcoursup (néobacheliers admis)",
+    }
+)
+fig_q2_part = px.bar(
+    df_q2_melt,
+    x="Voie",
+    y="Part (%)",
+    color="Source",
+    barmode="group",
+    category_orders={"Voie": ORDRE_VOIES},
+    color_discrete_map=COULEURS_SOURCES,
+    text_auto=".1f",
+    title="Structure par voie : Baccalauréat vs Admis Parcoursup (%)",
+)
+fig_q2_part.update_traces(texttemplate="%{y:.1f} %", textposition="outside")
+fig_q2_part.update_layout(legend_title_text="", yaxis_range=[0, 82])
+_appliquer_charte_plotly(fig_q2_part, is_pct=True)
+st.plotly_chart(fig_q2_part, width="stretch")
 
-with col_q2_g1:
-    df_q2_melt = df_q2_table.melt(
-        id_vars="Voie",
-        value_vars=["Part au Bac (%)", "Part admis Parcoursup (%)"],
-        var_name="Source",
-        value_name="Part (%)",
-    )
-    df_q2_melt["Source"] = df_q2_melt["Source"].map(
-        {
-            "Part au Bac (%)": "Baccalauréat (bacheliers)",
-            "Part admis Parcoursup (%)": "Parcoursup (néobacheliers admis)",
-        }
-    )
-    fig_q2_part = px.bar(
-        df_q2_melt,
-        x="Voie",
-        y="Part (%)",
-        color="Source",
-        barmode="group",
-        category_orders={"Voie": ORDRE_VOIES},
-        color_discrete_map=COULEURS_SOURCES,
-        text_auto=".1f",
-        title="Structure par voie : Baccalauréat vs Admis Parcoursup (%)",
-    )
-    fig_q2_part.update_traces(texttemplate="%{y:.1f} %", textposition="outside")
-    fig_q2_part.update_layout(legend_title_text="", yaxis_range=[0, 82])
-    _appliquer_charte_plotly(fig_q2_part, is_pct=True)
-    st.plotly_chart(fig_q2_part, width="stretch")
-
-with col_q2_g2:
-    fig_q2_ecart = px.bar(
-        df_q2_table,
-        x="Voie",
-        y="Écart Parcoursup - Bac (pts)",
-        color="Voie",
-        category_orders={"Voie": ORDRE_VOIES},
-        color_discrete_map=COULEURS_VOIES,
-        text_auto=".2f",
-        title="Sur- ou sous-représentation sur Parcoursup (points de %)",
-    )
-    fig_q2_ecart.add_hline(y=0, line_dash="dash", line_color=GRIS_PLUME)
-    fig_q2_ecart.update_traces(texttemplate="%{y:+.1f} pts", textposition="outside")
-    fig_q2_ecart.update_layout(showlegend=False)
-    _appliquer_charte_plotly(fig_q2_ecart)
-    st.plotly_chart(fig_q2_ecart, width="stretch")
+fig_q2_ecart = px.bar(
+    df_q2_table,
+    x="Voie",
+    y="Écart Parcoursup - Bac (pts)",
+    color="Voie",
+    category_orders={"Voie": ORDRE_VOIES},
+    color_discrete_map=COULEURS_VOIES,
+    text_auto=".2f",
+    title="Sur- ou sous-représentation sur Parcoursup (points de %)",
+)
+fig_q2_ecart.add_hline(y=0, line_dash="dash", line_color=GRIS_PLUME)
+fig_q2_ecart.update_traces(texttemplate="%{y:+.1f} pts", textposition="outside")
+fig_q2_ecart.update_layout(showlegend=False)
+_appliquer_charte_plotly(fig_q2_ecart)
+st.plotly_chart(fig_q2_ecart, width="stretch")
 
 st.dataframe(df_q2_table, width="stretch", hide_index=True)
 
@@ -1152,68 +1153,72 @@ for aca in ["Lille", "Amiens"]:
 
 df_q3_table = pd.DataFrame(lignes_q3)
 
-col_q3_g1, col_q3_g2 = st.columns(2)
+df_q3_taux = df_q3_table.melt(
+    id_vars="Académie",
+    value_vars=[
+        "Taux de réussite au Bac (%)",
+        "Taux de remplissage (%)",
+        "Admis issus de l'académie (%)",
+        "Taux d'absorption locale (%)",
+    ],
+    var_name="Indicateur",
+    value_name="Pourcentage (%)",
+)
+fig_q3_taux = px.bar(
+    df_q3_taux,
+    x="Indicateur",
+    y="Pourcentage (%)",
+    color="Académie",
+    barmode="group",
+    color_discrete_map=COULEURS_ACADEMIES,
+    text_auto=".1f",
+    title="Réussite au Bac, remplissage et ancrage territorial (%)",
+)
+fig_q3_taux.update_traces(texttemplate="%{y:.1f} %", textposition="outside")
+fig_q3_taux.update_layout(xaxis_title="")
+_appliquer_charte_plotly(fig_q3_taux, is_pct=True)
+q3_vals = df_q3_taux["Pourcentage (%)"].dropna()
+if not q3_vals.empty:
+    min_q3 = float(q3_vals.min())
+    max_q3 = float(q3_vals.max())
+    if min_q3 >= 44 and max_q3 <= 94:
+        fig_q3_taux.update_yaxes(range=[44, 94])
+    else:
+        fig_q3_taux.update_yaxes(range=[max(0.0, min_q3 - 3.0), min(100.0, max_q3 + 4.0)])
+st.plotly_chart(fig_q3_taux, width="stretch")
 
-with col_q3_g1:
-    df_q3_taux = df_q3_table.melt(
-        id_vars="Académie",
-        value_vars=[
-            "Taux de réussite au Bac (%)",
-            "Taux de remplissage (%)",
-            "Admis issus de l'académie (%)",
-            "Taux d'absorption locale (%)",
-        ],
-        var_name="Indicateur",
-        value_name="Pourcentage (%)",
-    )
-    fig_q3_taux = px.bar(
-        df_q3_taux,
-        x="Indicateur",
-        y="Pourcentage (%)",
-        color="Académie",
-        barmode="group",
-        color_discrete_map=COULEURS_ACADEMIES,
-        text_auto=".1f",
-        title="Réussite au Bac, remplissage et ancrage territorial (%)",
-    )
-    fig_q3_taux.update_traces(texttemplate="%{y:.1f} %", textposition="outside")
-    fig_q3_taux.update_layout(xaxis_title="", yaxis_range=[0, 108])
-    _appliquer_charte_plotly(fig_q3_taux, is_pct=True)
-    st.plotly_chart(fig_q3_taux, width="stretch")
+df_q3_tension = df_q3_table.melt(
+    id_vars="Académie",
+    value_vars=[
+        "Pression (vœux / place)",
+        "Capacités / Bachelier"
+    ],
+    var_name="Indicateur",
+    value_name="Ratio",
+)
 
-with col_q3_g2:
-    df_q3_tension = df_q3_table.melt(
-        id_vars="Académie",
-        value_vars=[
-            "Pression (vœux / place)",
-            "Capacités / Bachelier"
-        ],
-        var_name="Indicateur",
-        value_name="Ratio",
-    )
+fig_q3_tension = px.bar(
+    df_q3_tension,
+    x="Indicateur",
+    y="Ratio",
+    color="Académie",
+    barmode="group",
+    color_discrete_map=COULEURS_ACADEMIES,
+    text_auto=".2f",
+    title="Tension de la demande et offre relative (ratios)",
+)
 
-    fig_q3_tension = px.bar(
-        df_q3_tension,
-        x="Indicateur",
-        y="Ratio",
-        color="Académie",
-        barmode="group",
-        color_discrete_map=COULEURS_ACADEMIES,
-        text_auto=".2f",
-        title="Tension de la demande et offre relative (ratios)",
-    )
+fig_q3_tension.update_traces(
+    textposition="outside"
+)
 
-    fig_q3_tension.update_traces(
-        textposition="outside"
-    )
+fig_q3_tension.update_layout(
+    xaxis_title=""
+)
 
-    fig_q3_tension.update_layout(
-        xaxis_title=""
-    )
+_appliquer_charte_plotly(fig_q3_tension)
 
-    _appliquer_charte_plotly(fig_q3_tension)
-
-    st.plotly_chart(fig_q3_tension, width="stretch")
+st.plotly_chart(fig_q3_tension, width="stretch")
 
 st.dataframe(df_q3_table, width="stretch", hide_index=True)
 st.subheader("Résultat et interprétation")

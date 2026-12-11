@@ -531,15 +531,27 @@ fig_tension = px.bar(
 fig_tension.update_layout(
     bargap=0.35,
     bargroupgap=0.15,
-    barcornerradius=6
+    barcornerradius=6,
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+
+tensions_val = df_tension_academie["tension"].dropna()
+if not tensions_val.empty:
+    min_t = float(tensions_val.min())
+    max_t = float(tensions_val.max())
+    if min_t >= 11 and max_t <= 14:
+        fig_tension.update_yaxes(range=[11, 14])
+    else:
+        fig_tension.update_yaxes(range=[max(0.0, min_t * 0.85), max_t * 1.08])
 
 fig_tension.update_traces(
     texttemplate="%{text:.2f}",
-    textposition="inside"
+    textposition="outside"
 )
 
 st.plotly_chart(fig_tension)
+st.caption("Échelle verticale zoomée pour mieux visualiser les écarts de tension entre académies.")
 
 # Interprétation dynamique
 if not df_tension_academie.empty:
@@ -597,8 +609,21 @@ fig_propositions.update_layout(
     bargap=0.35,
     bargroupgap=0.15,
     barcornerradius=6,
-    yaxis_rangemode="tozero"
+    separators=", ",
+    xaxis=dict(type="category"),
 )
+
+ratios_valides = df_comparaison["ratio_propositions"].dropna()
+if not ratios_valides.empty:
+    min_r = float(ratios_valides.min())
+    max_r = float(ratios_valides.max())
+    if min_r >= 37 and max_r <= 42:
+        fig_propositions.update_yaxes(range=[37, 42], ticksuffix=" %")
+    else:
+        fig_propositions.update_yaxes(
+            range=[max(0.0, min_r - 3.0), min(100.0, max_r + 3.0)],
+            ticksuffix=" %",
+        )
 
 fig_propositions.update_traces(
     texttemplate="%{text:.2f} %",
@@ -606,6 +631,7 @@ fig_propositions.update_traces(
 )
 
 st.plotly_chart(fig_propositions)
+st.caption("Échelle verticale zoomée pour mieux visualiser les écarts entre académies et sessions.")
 
 # Interprétation dynamique
 df_ratio_valide = df_comparaison.dropna(

@@ -351,7 +351,7 @@ with col4:
 
 with col5:
     carte_navigation(
-        "disparites.jpg",
+        "disparites.png",
         "Profils et disparités",
         "Comprendre les écarts entre les profils.",
         "5 - App_pages/6_Profils_et_disparites.py"
@@ -503,10 +503,12 @@ fig_reussite = px.bar(
 # Personnalisation du graphique
 fig_reussite.update_xaxes(type="category")
 
-fig_reussite.update_yaxes(
-    range=[0, 100],
-    ticksuffix=" %"
-)
+if not df_reussite["taux_reussite"].dropna().empty:
+    y_min_r = max(0.0, float(int((df_reussite["taux_reussite"].min() - 4) // 5) * 5))
+    y_max_r = min(100.0, float(int(((df_reussite["taux_reussite"].max() + 2) // 5) + 1) * 5))
+    fig_reussite.update_yaxes(range=[y_min_r, y_max_r], ticksuffix=" %")
+else:
+    fig_reussite.update_yaxes(range=[0, 100], ticksuffix=" %")
 
 fig_reussite.update_layout(
     bargap=0.35,
