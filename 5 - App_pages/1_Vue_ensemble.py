@@ -351,7 +351,7 @@ with col4:
 
 with col5:
     carte_navigation(
-        "disparites.jpg",
+        "disparites.png",
         "Profils et disparités",
         "Comprendre les écarts entre les profils.",
         "5 - App_pages/6_Profils_et_disparites.py"
